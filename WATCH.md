@@ -2,6 +2,33 @@
 
 Everything here was found by using and probing one of these watches in November and December 2026.
 
+## Spec sheet
+
+"Measured" means read on the watch itself while building this kit. "Maker" means the maker's published figure, not checked here.
+
+| | | |
+|---|---|---|
+| **Screen** | 2.4 inch AMOLED, a rounded square | Maker |
+| **Resolution** | 480 × 480 pixels; about 360 × 360 CSS pixels in the browser (pixel ratio about 1.33) | Measured |
+| **Corners** | Radius about 43% of the width: content in the corners is cut off | Measured |
+| **Touch** | Two fingers | Measured |
+| **Processor** | Four cores | Measured |
+| **Memory** | 3 GB (the browser reports about 2 GB to pages) | Maker / measured |
+| **Storage** | 32 GB | Maker |
+| **Camera** | 5 megapixels, on a hinge that turns about 190°: it can face you (video calls) or face outward (photos, scanning codes) | Maker |
+| **Battery** | 1,350 mAh; a full charge in about 80 minutes | Maker |
+| **Cellular** | 4G LTE, one SIM. FDD bands 2, 4, 5, 7, 12, 17, 28; TDD bands 34, 38, 39, 40, 41. No band 66, no band 71 | Measured |
+| **Wi-Fi** | Yes | Measured |
+| **Location** | GPS (several satellite systems) and a compass | Maker |
+| **NFC** | Reads plain 13.56 MHz ID cards | Measured |
+| **Buttons** | A turning crown (arrives in apps as the F9 key) and one side button (not delivered to apps) | Measured |
+| **Microphone, speaker** | Both; the recorder makes AAC, about 4 KB a second of speech | Measured |
+| **System** | Android 8.1, with Google Play | Measured |
+| **Browser for web pages in apps** | Chrome 101 (WebView) | Measured |
+| **Water** | IP67 according to one report | Not confirmed |
+
+The make and model are left out on purpose, along with where it is sold. Nothing you build needs them.
+
 ## Hardware
 
 - A square 4G Android watch with a rounded screen, a turning crown and one side button. Its make and model are left out of this kit on purpose; nothing you build needs them.
