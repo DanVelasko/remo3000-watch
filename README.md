@@ -137,6 +137,8 @@ The styles are in `public/kit.css`. Change the colours at the top of the file.
 
 MIT. See [LICENSE](LICENSE).
 
+REMO3000 Watch is a product of [Vekero LLC](https://vekero.com/), one of its product lines alongside [Vectero](https://vekero.com/vectero).
+
 ## The kit as an app on the watch
 
 `android/` turns the kit into a small Android app, **REMO3000 Watch**: the kit's pages are packed inside it, it has no account and talks to no server, and what you make stays in the app. It is a plain app, not a home screen, so the watch's own launcher and Settings stay as they are.
