@@ -18,6 +18,31 @@
 -->
 </head>
 <body>
+<!-- The intro: the first time the kit opens on a computer, REMO's clip plays, then fades out as the kit fades in.
+     Click or press a key to skip it. It plays once per browser; add ?intro=1 to the address to see it again.
+     Never on the watch (it is 0.8 MB of video). Silent: browsers only start a video by themselves with the sound off. -->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), watch = q.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
+  var seen = false; try { seen = localStorage.getItem('wk.introSeen') === '1' } catch (e) { }
+  if (watch || q.get('intro') === '0' || (seen && q.get('intro') !== '1')) return
+  document.body.classList.add('intro')
+  var box = document.createElement('div'); box.className = 'intro-box no-snap'
+  var v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.src = 'intro.mp4'
+  box.appendChild(v); document.body.appendChild(box)
+  var over = false, t = setTimeout(done, 26000)
+  function done() {
+    if (over) return; over = true; clearTimeout(t)
+    try { localStorage.setItem('wk.introSeen', '1') } catch (e) { }
+    box.classList.add('out'); document.body.classList.remove('intro'); document.body.classList.add('intro-done')
+    setTimeout(function () { try { v.pause() } catch (e) { } box.remove(); document.body.classList.remove('intro-done') }, 1300)
+    removeEventListener('keydown', done, true)
+  }
+  v.addEventListener('ended', done); v.addEventListener('error', done)
+  box.addEventListener('click', done); addEventListener('keydown', done, true)
+  var p = v.play(); if (p && p.catch) p.catch(done)
+})()
+</script>
 <div class="stage" id="stage">
   <div class="brand"><img class="logo" src="logo.png" alt="REMO3000" draggable="false"><div class="sub">Watch Kit <span id="kitVersion"></span></div></div>
   <div class="device">

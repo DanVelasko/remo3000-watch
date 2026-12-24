@@ -19,7 +19,7 @@ const LAN = process.argv.includes('--lan')
 const PORT = +(process.env.PORT || 4400)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
-  '.webp': 'image/webp', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.md': 'text/plain; charset=utf-8' }
+  '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.md': 'text/plain; charset=utf-8' }
 
 await mkdir(AUDIO, { recursive: true }); await mkdir(APPS, { recursive: true })
 
@@ -192,7 +192,14 @@ const server = createServer(async (req, res) => {
     if (file.endsWith('/')) file += 'index.html'
     try { if ((await stat(file)).isDirectory()) file = join(file, 'index.html') } catch { }
     const data = await readFile(file)
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(data)
+    const head = { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' }
+    const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim())       // Safari only plays a video it can ask for in parts
+    if (rg && (rg[1] || rg[2])) {
+      let from = rg[1] === '' ? Math.max(0, data.length - +rg[2]) : +rg[1], to = rg[1] === '' || rg[2] === '' ? data.length - 1 : Math.min(+rg[2], data.length - 1)
+      if (from > to || from >= data.length) { res.writeHead(416, { 'Content-Range': 'bytes */' + data.length }); return res.end() }
+      res.writeHead(206, { ...head, 'Content-Range': 'bytes ' + from + '-' + to + '/' + data.length, 'Content-Length': to - from + 1 }); return res.end(data.subarray(from, to + 1))
+    }
+    res.writeHead(200, head); res.end(data)
   } catch (e) {
     if (e && e.code === 'ENOENT') return send(res, 404, 'not found', 'text/plain')
     send(res, 500, { error: String(e && e.message || e) })

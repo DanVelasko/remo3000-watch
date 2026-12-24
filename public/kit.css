@@ -247,9 +247,9 @@ body.on-watch .remo { display: none; }
 .remo-btn img { width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
 .remo-btn:hover, .remo.open .remo-btn { box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 2px var(--accent); }
 @keyframes remo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-.remo-menu { width: 318px; padding: 6px; border-radius: 20px; background: rgba(22, 24, 28, .94); border: 1px solid rgba(255, 255, 255, .08);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  opacity: 0; transform: translateY(8px) scale(.97); transform-origin: 100% 100%; pointer-events: none; transition: opacity .18s, transform .22s var(--ease); }
+.remo-menu { width: 318px; padding: 6px; border-radius: 20px; background: rgb(22, 24, 28); border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5); position: relative;
+  opacity: 0; transform: translateY(8px) scale(.6); transform-origin: 92% 110%; pointer-events: none; transition: opacity .18s, transform .22s var(--ease); }
 .remo.open .remo-menu { opacity: 1; transform: none; pointer-events: auto; }
 .mi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 14px; text-align: left; color: var(--ink); text-decoration: none; }
 button.mi:hover, a.mi:hover { background: rgba(255, 255, 255, .06); }
@@ -319,3 +319,17 @@ body.redlining .remo { display: none; }
 .board textarea:focus { border-color: var(--accent); }
 .board .btn svg { width: 15px; height: 15px; }
 .board .saved { align-self: center; color: var(--muted); font-size: 12px; }
+
+/* ---------- the intro: REMO's clip, then the kit fades in ---------- */
+.intro-box { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity 1.1s ease; }
+.intro-box video { max-width: min(92vw, 640px); max-height: 88vh; display: block; }
+.intro-box.out { opacity: 0; pointer-events: none; }
+body.intro > .stage, body.intro > .panel, body.intro > .remo, body.intro > .notice { opacity: 0; }
+body.intro-done > .stage, body.intro-done > .panel, body.intro-done > .remo, body.intro-done > .notice { animation: kit-in 1.2s ease both; }
+@keyframes kit-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* REMO's menu is his speech bubble: a tail from its corner down to his face */
+.remo-menu { border-radius: 22px 22px 10px 22px; margin-bottom: 10px; }
+.remo-menu::after { content: ""; position: absolute; right: 17px; bottom: -12px; width: 24px; height: 24px; background: rgb(22, 24, 28);
+  border-right: 1px solid rgba(255, 255, 255, .08); border-bottom: 1px solid rgba(255, 255, 255, .08); border-radius: 0 0 5px 0; transform: skewX(18deg) rotate(45deg); }
+.remo.open .remo-menu { transform-origin: 92% 100%; }

@@ -14,7 +14,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. Nothing else gets installed.
 - **Windows:** double-click `start.bat`
 - **Anywhere:** `node server.mjs` (or `npm start`)
 
-Then open http://localhost:4400. The watch sits on the left, with a panel beside it (**Live · Log · Wireframe**), and a little REMO floats in the lower right corner: click him for the tools.
+Then open http://localhost:4400. The first time, REMO's intro clip plays and the kit fades in after it (click to skip; add `?intro=1` to the address to see it again). The watch sits on the left, with a panel beside it (**Live · Log · Wireframe**), and a little REMO floats in the lower right corner: click him for the tools.
 
 There is also a hosted copy, **REMO3000 Watch**, at https://remo3000.com/watch/. It is a shared, open project: see [Privacy](#privacy) before you use it.
 
