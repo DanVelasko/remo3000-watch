@@ -136,3 +136,13 @@ The styles are in `public/kit.css`. Change the colours at the top of the file.
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+## The kit as an app on the watch
+
+`android/` turns the kit into a small Android app, **REMO3000 Watch**: the kit's pages are packed inside it, it has no account and talks to no server, and what you make stays in the app. It is a plain app, not a home screen, so the watch's own launcher and Settings stay as they are.
+
+```
+sh android/build.sh
+```
+
+That makes `android/remo3000-watch.apk` (needs a JDK 17 and the Android command-line tools; see the top of the script). A ready-built copy is at https://remo3000.com/watch/remo3000-watch.apk: open that address in the watch's browser and allow the install. After you change an app, build again and install over it.

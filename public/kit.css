@@ -242,7 +242,7 @@ body.app { background: #000; overflow: hidden; }
 /* ---------- REMO in the corner: the tools menu ---------- */
 .remo { position: fixed; right: 22px; bottom: 22px; z-index: 500; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 body.on-watch .remo { display: none; }
-.remo-btn { width: 62px; height: 62px; border-radius: 50%; background: #000; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1);
+.remo-btn { width: 68px; height: 68px; border-radius: 50%; background: #000; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1);
   animation: remo-float 4.2s ease-in-out infinite; transition: box-shadow .2s; }
 .remo-btn img { width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
 .remo-btn:hover, .remo.open .remo-btn { box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 2px var(--accent); }
