@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REMO3000 Watch · Privacy</title>
+<style>
+  body { margin: 0; background: #0a0c10; color: #d5dbe2; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 680px; margin: 0 auto; padding: 56px 24px 96px; }
+  img { height: 44px; mix-blend-mode: screen; display: block; margin-bottom: 28px; }
+  h1 { font-size: 28px; margin: 0 0 6px; color: #fff; font-weight: 650; }
+  h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #9ecaff; margin: 40px 0 10px; font-weight: 650; }
+  p, li { color: #c3cad3; } ul { padding-left: 20px; } li { margin-bottom: 6px; }
+  b { color: #fff; font-weight: 600; } a { color: #9ecaff; }
+  .when { color: #7d8792; font-size: 14px; margin: 0 0 28px; }
+  .lead { font-size: 18px; color: #e7ebf0; }
+  pre { background: rgba(255, 255, 255, .06); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe3f5; }
+</style>
+</head>
+<body>
+<main>
+  <img src="logo.png" alt="REMO3000">
+  <h1>REMO3000 Watch: privacy</h1>
+  <p class="when">Last updated 23 December 2026</p>
+
+  <p class="lead">REMO3000 Watch on the web is a shared, open project. What you do in the web app helps develop programs for communal use, in an open source way. If you don't want that, run it on your own computer instead. Both are explained here.</p>
+
+  <h2>The web app is for shared work</h2>
+  <p>Treat anything you make in the web app as a contribution to that shared work: the apps you ask for, their notes, your notes on wireframes, and what you build with them. It may be used to build programs that are published as open source, for anyone to use, change and share.</p>
+  <p>So don't put anything private into the web app: no personal details, no passwords, nothing you or someone else would mind seeing published.</p>
+
+  <h2>If you'd rather keep your work to yourself</h2>
+  <p>Copy the project from GitHub and run it on your own device. It is the same program. Run that way, it works entirely on your computer, outside the web app, and nothing you make is part of the shared work.</p>
+  <pre>git clone https://github.com/DanVelasko/remo3000-watch.git
+cd remo3000-watch
+node server.mjs</pre>
+  <p>Then open <b>http://localhost:4400</b>. You need <a href="https://nodejs.org" rel="noopener">Node.js</a> 18 or newer; nothing else is installed. The repository is at <a href="https://github.com/DanVelasko/remo3000-watch" rel="noopener">github.com/DanVelasko/remo3000-watch</a>.</p>
+
+  <h2>What the web app keeps, and where</h2>
+  <ul>
+    <li><b>There are no accounts.</b> The web app doesn't ask who you are.</li>
+    <li><b>As of this version, what you make is kept in your own browser</b> (its local storage, on your device): your apps and notes, wireframe notes, the clock's apps, the log and each app's saved things. This version does not send them to us. Clearing your browser's data for this site removes them.</li>
+    <li><b>If a later version collects what is made here</b> for the shared project, this page will say what is collected before that starts.</li>
+    <li><b>Redline pictures</b> go to your clipboard, and nowhere else, when you press Snap.</li>
+    <li><b>The microphone</b> is used only when you tap it. Voice notes stay in the open tab and are gone when you close it. The Voice to text app uses your browser's own speech recognition, which in most browsers sends the sound to the browser maker's service.</li>
+    <li><b>Ordinary web traffic.</b> Like any website, the servers that deliver this page (and the network in front of them) see your IP address and browser type when the page loads. The web app adds no trackers, no ads and no analytics.</li>
+  </ul>
+
+  <h2>The code is open</h2>
+  <p>The whole program is in the GitHub repository above, under the MIT licence. You can read exactly what it does, change it, and run your own copy.</p>
+
+  <h2>Questions</h2>
+  <p>Open an issue on the <a href="https://github.com/DanVelasko/remo3000-watch/issues" rel="noopener">GitHub repository</a>.</p>
+</main>
+</body>
+</html>

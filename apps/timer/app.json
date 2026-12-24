@@ -1,0 +1,5 @@
+{
+  "name": "Timer",
+  "note": "Starter app. Pick 1, 3, 5 or 10 minutes and start. Buzzes and flashes at zero.",
+  "order": 3
+}

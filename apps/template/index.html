@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Blank app</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Blank app: copy this folder, rename it, and change it.
+     kit.css gives you the pieces:  .scroll (a page with margins that fit the rounded screen)  .title  .row (a pill)
+     .sw (a switch)  .edge (the main button along the bottom)  .big  .chip  .center  .pill
+     app.js gives you Kit:  Kit.load()  Kit.save(object)  Kit.log(what, extra)  Kit.buzz(ms)  Kit.speech.listen(...) -->
+<div class="scroll">
+  <div class="title">Blank app</div>
+  <div class="big" id="n">0</div>
+  <button class="row" id="row"><span class="tx"><b>A row</b><small>Tap me</small></span><span class="sw" id="sw"></span></button>
+  <p style="color:var(--muted);font-size:12.5px;text-align:center;line-height:1.45">This file is apps/template/index.html. Open it and change anything.</p>
+</div>
+<button class="edge" id="go">Add one</button>
+<script>
+var state = { n: 0, on: false }
+function show() { document.getElementById('n').textContent = state.n; document.getElementById('sw').classList.toggle('on', state.on) }
+document.getElementById('go').onclick = function () { state.n++; show(); Kit.save(state); Kit.log('added one', { n: state.n }) }
+document.getElementById('row').onclick = function () { state.on = !state.on; show(); Kit.save(state) }
+Kit.load().then(function (d) { if (d.n != null) state = d; show() })
+</script>
+</body>
+</html>

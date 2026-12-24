@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Counter</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Counter: tap the screen to add one. The number is kept with Kit.save. -->
+<div class="center" id="tap">
+  <div class="big" id="n" style="font-size:96px;font-weight:200">0</div>
+  <div class="pillrow"><button class="pill" id="minus">− 1</button><button class="pill" id="reset">Reset</button></div>
+  <div style="color:var(--muted);font-size:12.5px;margin-top:12px">Tap anywhere to count</div>
+</div>
+<script>
+var n = 0, el = document.getElementById('n')
+function set(v) { n = Math.max(0, v); el.textContent = n; Kit.save({ n: n }) }
+document.getElementById('tap').onclick = function (e) { if (e.target.closest('.pill')) return; set(n + 1); Kit.buzz(15) }
+document.getElementById('minus').onclick = function () { set(n - 1) }
+document.getElementById('reset').onclick = function () { set(0) }
+Kit.load().then(function (d) { n = d.n || 0; el.textContent = n })
+</script>
+</body>
+</html>

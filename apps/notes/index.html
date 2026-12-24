@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Notes</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Notes: type one, Add; tap a note to tick it off; Clear removes the ticked ones. -->
+<div class="scroll">
+  <div class="title">Notes</div>
+  <input class="note-name" id="in" placeholder="Write a note" maxlength="120" style="font-size:17px;font-weight:500;margin-bottom:12px">
+  <div id="list"></div>
+  <button class="row plain" id="clear" style="justify-content:center;color:var(--muted)">Clear ticked notes</button>
+</div>
+<button class="edge" id="add">Add</button>
+<script>
+var notes = [], input = document.getElementById('in')
+function draw() {
+  document.getElementById('list').innerHTML = notes.map(function (n, i) {
+    return '<button class="row" data-i="' + i + '"><span class="ic">' + (n.done ? '✓' : '') + '</span><span class="tx"><b style="white-space:normal;' + (n.done ? 'text-decoration:line-through;color:var(--muted)' : '') + '">' + Kit.esc(n.text) + '</b></span></button>'
+  }).join('') || '<div class="empty">Nothing yet</div>'
+  document.getElementById('clear').style.display = notes.some(function (n) { return n.done }) ? '' : 'none'
+}
+function save() { Kit.save({ notes: notes }); draw() }
+function add() { var t = input.value.trim(); if (!t) { input.focus(); return } notes.unshift({ text: t, done: false, t: Date.now() }); input.value = ''; save(); Kit.log('added') }
+document.getElementById('add').onclick = add
+input.onkeydown = function (e) { if (e.key === 'Enter') add() }
+document.getElementById('list').onclick = function (e) { var b = e.target.closest('.row'); if (!b) return; var n = notes[+b.getAttribute('data-i')]; n.done = !n.done; save() }
+document.getElementById('clear').onclick = function () { notes = notes.filter(function (n) { return !n.done }); save() }
+Kit.load().then(function (d) { notes = d.notes || []; draw() })
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Flashlight</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Flashlight: a bright screen. COLOURS in the script is the list it steps through. -->
+<div class="center" id="c" style="background:#fff;color:#000"><div id="say" style="font-size:13px;opacity:.45">Tap to change colour</div></div>
+<script>
+var COLOURS = ['#ffffff', '#ff3b30', '#ffd60a', '#34c759', '#0a84ff', '#000000'], i = 0, c = document.getElementById('c')
+c.onclick = function () { i = (i + 1) % COLOURS.length; c.style.background = COLOURS[i]; c.style.color = i === 5 ? '#fff' : '#000' }
+</script>
+</body>
+</html>

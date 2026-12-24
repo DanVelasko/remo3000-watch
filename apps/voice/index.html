@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Voice to text</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Voice to text: speak, see the words, keep them. The list is saved with Kit.save (data/store/voice.json). -->
+<div class="scroll" id="sc">
+  <div class="title">Voice to text</div>
+  <div class="heard" id="live">Tap Speak and talk</div>
+  <div id="list"></div>
+</div>
+<button class="edge" id="go">Speak</button>
+<script>
+var lines = [], rec = null, live = document.getElementById('live'), go = document.getElementById('go')
+function draw() {
+  document.getElementById('list').innerHTML = lines.slice().reverse().map(function (l, i) {
+    return '<button class="row" data-i="' + (lines.length - 1 - i) + '"><span class="tx"><b style="white-space:normal">' + Kit.esc(l.text) + '</b><small>' + new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · tap to remove</small></span></button>'
+  }).join('')
+}
+document.getElementById('list').onclick = function (e) {
+  var b = e.target.closest('.row'); if (!b) return
+  lines.splice(+b.getAttribute('data-i'), 1); Kit.save({ lines: lines }); draw()
+}
+Kit.load().then(function (d) { lines = d.lines || []; draw() })
+if (!Kit.speech.available) { live.textContent = 'This browser has no speech recognition. Use the mic on an app\u2019s note instead: it keeps a recording your agent can turn into text.'; go.style.display = 'none' }
+go.onclick = function () {
+  if (rec) { rec.stop(); return }
+  live.textContent = 'Listening…'; go.textContent = 'Stop'
+  rec = Kit.speech.listen({
+    partial: function (t) { live.textContent = t },
+    done: function (t) { rec = null; go.textContent = 'Speak'
+      if (t) { lines.push({ t: Date.now(), text: t }); Kit.save({ lines: lines }); Kit.log('heard', { words: t.split(/\s+/).length }); draw(); live.textContent = 'Tap Speak and talk' }
+      else live.textContent = 'Didn\u2019t catch that' },
+    error: function (why) { rec = null; go.textContent = 'Speak'; live.textContent = why }
+  })
+}
+</script>
+</body>
+</html>

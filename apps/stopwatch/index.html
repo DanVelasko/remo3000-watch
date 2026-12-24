@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Stopwatch</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Stopwatch: Start/Stop on the big button, Lap and Reset as pills. -->
+<div class="center">
+  <div class="big" id="t" style="font-size:58px">0:00.0</div>
+  <div class="pillrow"><button class="pill" id="lap">Lap</button><button class="pill" id="reset">Reset</button></div>
+  <div id="laps" style="color:var(--muted);font-size:13.5px;margin-top:10px;font-variant-numeric:tabular-nums;max-height:54px;overflow:hidden"></div>
+</div>
+<button class="edge" id="go">Start</button>
+<script>
+var ran = 0, since = 0, tick = 0, laps = [], t = document.getElementById('t'), go = document.getElementById('go')
+function now() { return ran + (since ? Date.now() - since : 0) }
+function fmt(ms) { var s = ms / 1000; return Math.floor(s / 60) + ':' + ('0' + Math.floor(s % 60)).slice(-2) + '.' + Math.floor(s * 10 % 10) }
+function show() { t.textContent = fmt(now()); document.getElementById('laps').innerHTML = laps.slice(-3).reverse().map(function (l, i) { return 'Lap ' + (laps.length - i) + ' · ' + fmt(l) }).join('<br>') }
+go.onclick = function () {
+  if (since) { ran = now(); since = 0; clearInterval(tick); go.textContent = 'Start' }
+  else { since = Date.now(); tick = setInterval(show, 100); go.textContent = 'Stop' }
+  show()
+}
+document.getElementById('lap').onclick = function () { if (now()) { laps.push(now()); show() } }
+document.getElementById('reset').onclick = function () { ran = 0; since = since ? Date.now() : 0; laps = []; show() }
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "name": "Blank app",
+  "note": "Starter app. The smallest app that shows the kit's pieces: a title, a row, a switch, the main button, saving and logging. Copy this folder to start your own.",
+  "order": 10
+}

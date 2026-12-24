@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Draw</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Draw: finger painting on a canvas. More than one finger works. -->
+<canvas id="cv" style="position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none"></canvas>
+<div class="pillrow" id="cols" style="position:absolute;left:0;right:0;bottom:17%;pointer-events:none"></div>
+<button class="edge ghost" id="clear">Clear</button>
+<script>
+var COLOURS = ['#ffffff', '#9ecaff', '#7ddc9a', '#ffcf6b', '#ff8a80'], colour = COLOURS[0]
+var cv = document.getElementById('cv'), g = cv.getContext('2d'), last = {}, dpr = Math.min(2, devicePixelRatio || 1)
+function size() { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 6 }
+size()
+document.getElementById('cols').innerHTML = COLOURS.map(function (c, i) { return '<button data-c="' + c + '" style="pointer-events:auto;width:30px;height:30px;border-radius:50%;background:' + c + ';border:3px solid ' + (i ? '#000' : '#666') + '"></button>' }).join('')
+document.getElementById('cols').onclick = function (e) { var c = e.target.getAttribute('data-c'); if (!c) return; colour = c; [].forEach.call(this.children, function (b) { b.style.borderColor = b === e.target ? '#666' : '#000' }) }
+cv.onpointerdown = function (e) { cv.setPointerCapture(e.pointerId); last[e.pointerId] = [e.clientX, e.clientY] }
+cv.onpointermove = function (e) { var p = last[e.pointerId]; if (!p) return; g.strokeStyle = colour; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(e.clientX, e.clientY); g.stroke(); last[e.pointerId] = [e.clientX, e.clientY] }
+cv.onpointerup = cv.onpointercancel = function (e) { delete last[e.pointerId] }
+document.getElementById('clear').onclick = function () { g.clearRect(0, 0, innerWidth, innerHeight) }
+</script>
+</body>
+</html>

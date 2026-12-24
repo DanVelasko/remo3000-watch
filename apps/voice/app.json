@@ -1,0 +1,5 @@
+{
+  "name": "Voice to text",
+  "note": "Starter app. Tap Speak, talk, and your words appear and are kept. Uses the browser's speech recognition (Kit.speech in public/app.js). Change it however you like.",
+  "order": 1
+}

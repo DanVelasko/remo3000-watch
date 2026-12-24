@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dice</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+</head>
+<body class="app">
+<!-- Dice: tap to roll. The dots are a 3 × 3 grid; PIPS says which cells light up for each number. -->
+<style>
+  .die { width:104px; height:104px; border-radius:24px; background:#f1f3f5; display:grid; grid-template-columns:repeat(3, 1fr); padding:14px; gap:4px; transition:transform .35s cubic-bezier(.2,.8,.2,1); }
+  .die i { border-radius:50%; } .die i.on { background:#17191c; }
+  .dice { display:flex; gap:14px; margin-bottom:14px; }
+</style>
+<div class="center" id="tap">
+  <div class="dice" id="dice"></div>
+  <div class="pillrow"><button class="pill on" data-n="1">1 die</button><button class="pill" data-n="2">2 dice</button></div>
+  <div style="color:var(--muted);font-size:12.5px;margin-top:12px" id="say">Tap to roll</div>
+</div>
+<script>
+var PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }, count = 1, turn = 0
+function roll() {
+  var total = 0, html = ''; turn += 180
+  for (var d = 0; d < count; d++) { var v = 1 + Math.floor(Math.random() * 6); total += v; html += '<div class="die" style="transform:rotate(' + (turn - 180) + 'deg)' + (count === 2 ? ';width:84px;height:84px;padding:11px' : '') + '">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<i' + (PIPS[v].indexOf(i) >= 0 ? ' class="on"' : '') + '></i>' }).join('') + '</div>' }
+  var box = document.getElementById('dice'); box.innerHTML = html
+  requestAnimationFrame(function () { [].forEach.call(box.children, function (x) { x.style.transform = 'rotate(' + turn + 'deg)' }) })
+  document.getElementById('say').textContent = count === 2 ? 'Total ' + total : 'Tap to roll'; Kit.buzz(20)
+}
+document.getElementById('tap').onclick = function (e) {
+  var p = e.target.closest('.pill')
+  if (p) { count = +p.getAttribute('data-n'); [].forEach.call(p.parentNode.children, function (x) { x.classList.toggle('on', x === p) }) }
+  roll()
+}
+roll()
+</script>
+</body>
+</html>
