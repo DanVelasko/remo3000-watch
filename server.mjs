@@ -140,6 +140,7 @@ async function handle(req, res) {
       if (typeof j.name === 'string') a.name = j.name.slice(0, 60)
       if (typeof j.note === 'string') a.note = j.note.slice(0, 20000)
       if (typeof j.wire === 'string') a.wire = j.wire.slice(0, 20000)       // notes on its wireframe: what to change
+      if (typeof j.hidden === 'boolean') a.hidden = j.hidden                // taken off the sphere (its files stay)
       a.updated = Date.now(); await saveApps(apps); await log({ kind: 'note', what: 'saved', app: id, name: a.name, note: a.note })
       return send(res, 200, a)
     }

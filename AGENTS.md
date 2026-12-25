@@ -46,7 +46,7 @@ When the watch has **Settings › Let the computer drive** on, `POST /api/drive`
 | Command | Does |
 |---|---|
 | `{"do":"tap","x":0.5,"y":0.9}` | taps there (0–1 across and down the screen) |
-| `{"do":"go","page":"settings"}` | turns to a page: `clock`, `apps`, `log`, `settings` |
+| `{"do":"go","page":"settings"}` | turns to a page: `clock`, `apps`, `log` (`settings` opens the Settings app) |
 | `{"do":"open","app":"app3"}` | opens that app's note |
 | `{"do":"launch","app":"timer"}` | opens a built app |
 | `{"do":"setting","name":"internet"}` | opens a setting: `internet`, `mirror`, `drive`, `mic`, `display`, `device`, `data`, `storage`, `play`, `dev`, `about` |
@@ -68,3 +68,5 @@ Change `server.mjs` or the files in `public/` only if the person asks you to. Ap
 ## Connecting a real watch
 
 `POST /api/pair {"on": true}` (from this computer only) makes the kit answer on the Wi-Fi and returns `urls`: the address a watch opens, with its key. The page shows it as a QR code (`public/qr.js`), which the watch app scans (`android/`, Settings › Connect to a computer). Requests that don't come from this computer need that key (`?key=` once, then a cookie). `{"on": false}` closes it. State is in `data/pair.json`.
+
+`PUT /api/apps/<id> {"hidden": true}` takes a built app off the sphere (its files stay); `false` puts it back.

@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.4'
+  var VERSION = '1.5'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -25,6 +25,7 @@
   /* ---------- icons (24 × 24, stroked) ---------- */
   var I = {
     back: '<path d="M15 5l-7 7 7 7"/>',
+    gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>',
     wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.3" r="1.3" fill="currentColor" stroke="none"/>',
     cast: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
     hand: '<path d="M8.5 12.5V6a1.5 1.5 0 0 1 3 0v5.5M11.5 5V4a1.5 1.5 0 0 1 3 0v7.5M14.5 6a1.5 1.5 0 0 1 3 0v7c0 4.2-2.6 7-6.6 7-2.9 0-4.4-1.4-5.9-4l-1.9-3.4a1.5 1.5 0 0 1 2.6-1.5l1.3 1.9"/>',
@@ -63,6 +64,7 @@
     if (applying) return
     var e = { kind: kind, what: what, from: ROLE === 'watch' ? 'watch' : 'simulator' }; for (var k in extra || {}) e[k] = extra[k]
     api('POST', 'api/log', e).catch(function () { })
+    if (window.WK_WEB) { var mine = { t: Date.now() }; for (var k2 in e) mine[k2] = e[k2]; events.push(mine); if (events.length > 300) events.shift(); logSoon() }   // no server to send it back
   }
   function kb(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB' }
   function cellular() { var c = navigator.connection; return !!(c && c.type === 'cellular') }
@@ -75,15 +77,16 @@
   tick(); setInterval(tick, 5000)
 
   /* ---------- pages: Clock · Apps · Log · Settings, swiped sideways ---------- */
-  var PAGES = ['clock', 'apps', 'log', 'settings'], page = 0
+  var PAGES = ['clock', 'apps', 'log'], page = 0
   function go(i) {
+    if (i === 'settings') { go(1); return renderSettings() }               // Settings is an app on the sphere now
     if (typeof i === 'string') i = PAGES.indexOf(i)
     i = Math.max(0, Math.min(PAGES.length - 1, i)); if (i === page) return
-    page = i; $('pager').style.transform = 'translateX(' + (-i * 25) + '%)'
+    page = i; $('pager').style.transform = 'translateX(' + (-i * 100 / PAGES.length) + '%)'
     var d = $('dots').children; for (var k = 0; k < d.length; k++) d[k].classList.toggle('on', k === i)
     $('dots').classList.toggle('lift', i === 1); $('dots').classList.toggle('hide', i === 0); $('clock').classList.toggle('dim', i === 0); if (i !== 0) orbsShow(false)
     log('page', 'open', { page: PAGES[i] })
-    if (i === 0) drawFace(); if (i === 1) kick(); if (i === 3) renderSettings()
+    if (i === 0) drawFace(); if (i === 1) kick()
     setTimeout(function () { edgeScaleAll(); stateSoon(); layoutSoon() }, 400)
   }
   function swipeable(el, edgeOnly) {
@@ -99,7 +102,7 @@
     })
   }
   var dragGone = false
-  swipeable($('pLog')); swipeable($('pSettings')); swipeable($('pApps'), true); swipeable($('pClock'))
+  swipeable($('pLog')); swipeable($('pApps'), true); swipeable($('pClock'))
   $('dots').addEventListener('click', function (e) { var i = [].indexOf.call(this.children, e.target); if (i >= 0) go(i) })
   function crown() { if (cur.kind) back(); else go((page + 1) % PAGES.length) }
   $('crown').addEventListener('click', function () { if (driving()) return sendDrive({ do: 'crown' }); crown() })
@@ -121,8 +124,8 @@
       rows[i].style.transform = k === 1 ? '' : 'scale(' + k.toFixed(3) + ')'; rows[i].style.opacity = o === 1 ? '' : o.toFixed(2)
     }
   }
-  function edgeScaleAll() { ['logScroll', 'setScroll', 'sheetScroll'].forEach(function (id) { edgeScale($(id)) }) }
-  ;['logScroll', 'setScroll', 'sheetScroll'].forEach(function (id) {
+  function edgeScaleAll() { ['logScroll', 'sheetScroll'].forEach(function (id) { edgeScale($(id)) }) }
+  ;['logScroll', 'sheetScroll'].forEach(function (id) {
     var raf = 0; $(id).addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; edgeScale($(id)); stateSoon() }) }, { passive: true })
   })
 
@@ -132,18 +135,20 @@
   var apps = [], balls = [], rotX = -0.3, rotY = 0.5, vx = 0, vy = 0.004, drag = null, raf = 0, S = $('sphere')
   var globe = $('globe'), gg = globe.getContext('2d'), GP = [], gdpr = Math.min(2, window.devicePixelRatio || 1)
   ;(function () { var n = 170; for (var i = 0; i < n; i++) { var y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5)); GP.push([Math.cos(th) * r, y, Math.sin(th) * r]) } })()
-  function sphereR() { return Math.min(watch.clientWidth, watch.clientHeight) * 0.33 }
+  function sphereR() { return Math.min(watch.clientWidth, watch.clientHeight) * 0.39 }
   function globeSize() { globe.width = Math.round(watch.clientWidth * gdpr); globe.height = Math.round(watch.clientHeight * gdpr) }
   function build() {
     balls.forEach(function (b) { b.el.remove() }); balls = []
-    var n = apps.length, step = Math.max(1, Math.round(n * 0.38))
+    var all = apps.concat([{ id: 'settings', name: 'Settings', sys: true, built: true }])     // Settings lives on the sphere, like any app
+    var n = all.length, step = Math.max(1, Math.round(n * 0.38))
     function gcd(a, b) { return b ? gcd(b, a % b) : a }
     while (gcd(step, n) !== 1) step++                                    // a stride that visits every place once, so neighbours in the list sit far apart
-    apps.forEach(function (a, j) {
+    all.forEach(function (a, j) {
       var i = (j * step) % n, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5))
       var el = document.createElement('div')
-      el.className = 'ball' + (a.built ? ' built' : (a.name || a.note || (a.voice && a.voice.length)) ? ' asked' : ' blank')
-      el.innerHTML = (a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '') + (a.name ? '<span>' + esc(a.name) + '</span>' : a.built ? '' : '<span style="font-size:15px;font-weight:300">+</span>')
+      var empty = a.hidden || !(a.built || a.name || a.note || (a.voice && a.voice.length))
+      el.className = 'ball' + (a.sys ? ' built sys' : empty ? ' blank' : a.built ? ' built' : ' asked')
+      el.innerHTML = empty ? '<span class="plus">+</span>' : (a.sys ? svg('gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '') + (a.name ? '<span>' + esc(a.name) + '</span>' : '')
       el.setAttribute('data-wf', 'app:' + a.id + (a.name ? ' ' + a.name : ''))
       S.appendChild(el); balls.push({ el: el, app: a, x: Math.cos(th) * r, y: y, z: Math.sin(th) * r })
     })
@@ -152,23 +157,11 @@
   function draw() {
     var W = watch.clientWidth, H = watch.clientHeight, R = sphereR(), cx = W / 2, cy = H * 0.46, u = Math.min(1, W / 480)
     var cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY), i, x, y, z, z0, f
-    /* the globe: a soft glow, then its dots, far ones faint and small */
-    if (globe.width !== Math.round(W * gdpr)) globeSize()
-    gg.setTransform(gdpr, 0, 0, gdpr, 0, 0); gg.clearRect(0, 0, W, H)
-    var gl = gg.createRadialGradient(cx - R * 0.25, cy - R * 0.3, R * 0.05, cx, cy, R * 1.05)
-    gl.addColorStop(0, 'rgba(158,202,255,.13)'); gl.addColorStop(0.7, 'rgba(158,202,255,.035)'); gl.addColorStop(1, 'rgba(158,202,255,0)')
-    gg.fillStyle = gl; gg.beginPath(); gg.arc(cx, cy, R * 1.05, 0, 6.2832); gg.fill()
-    var Rg = R * 0.82
-    for (i = 0; i < GP.length; i++) {
-      var p = GP[i]; x = p[0] * cY + p[2] * sY; z0 = -p[0] * sY + p[2] * cY; y = p[1] * cX - z0 * sX; z = p[1] * sX + z0 * cX; f = (z + 1) / 2
-      gg.fillStyle = 'rgba(214,226,240,' + (0.12 + 0.68 * f * f).toFixed(3) + ')'
-      gg.beginPath(); gg.arc(cx + x * Rg, cy + y * Rg, 0.8 + 1.7 * f, 0, 6.2832); gg.fill()
-    }
     for (i = 0; i < balls.length; i++) {
       var b = balls[i]; x = b.x * cY + b.z * sY; z0 = -b.x * sY + b.z * cY; y = b.y * cX - z0 * sX; z = b.y * sX + z0 * cX; f = (z + 1) / 2
-      var k = 0.86 + 0.14 * f                                             // a little perspective: far balls sit nearer the middle
-      b.el.style.transform = 'translate(' + (cx + x * R * k).toFixed(1) + 'px,' + (cy + y * R * k).toFixed(1) + 'px) scale(' + ((0.42 + 0.58 * f) * u).toFixed(3) + ')'
-      b.el.style.opacity = (0.22 + 0.78 * f).toFixed(2); b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
+      var k = 0.84 + 0.16 * f                                             // a little perspective: far balls sit nearer the middle
+      b.el.style.transform = 'translate(' + (cx + x * R * k).toFixed(1) + 'px,' + (cy + y * R * k).toFixed(1) + 'px) scale(' + ((0.34 + 0.66 * f) * u).toFixed(3) + ')'
+      b.el.style.opacity = (0.06 + 0.94 * f * f).toFixed(2); b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
     }
   }
   function tickSphere() {
@@ -180,7 +173,7 @@
   function kick() { if (!raf) raf = requestAnimationFrame(tickSphere) }
   document.addEventListener('visibilitychange', kick)
   function ballAt(el) { for (var i = 0; i < balls.length; i++) if (balls[i].el === el || balls[i].el.contains(el)) return balls[i].app; return null }
-  function launch(a) { if (!a) return; if (a.built) openApp(a.id); else openNote(a) }
+  function launch(a) { if (!a) return; if (a.sys) return renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
   S.addEventListener('pointerdown', function (e) {
     var r = watch.getBoundingClientRect(), x = (e.clientX - r.left) / r.width
     if (x < 0.13 || x > 0.87) return                                      // the edges turn the page
@@ -292,7 +285,8 @@
     if (cur.kind === 'note') saveNote(true)
     stopRec(true); stopMicTest(); if (playing) { playing.pause(); playing = null }
     $('sheet').classList.remove('on'); $('clock').classList.toggle('dim', page === 0); log(cur.kind, 'close', cur.kind === 'note' ? { app: cur.name } : cur.kind === 'pick' ? { hour: cur.name } : { setting: cur.name })
-    cur = { kind: null }; kick(); if (page === 3) renderSettings(); stateSoon(); layoutSoon()
+    var was = cur.kind; cur = { kind: null }; kick(); stateSoon(); layoutSoon()
+    if (was === 'setting') renderSettings()                                // back from one setting: the list again
   }
   function back() { if ($('appview').classList.contains('on')) return closeApp(); if (cur.kind) return closeSheet(); if (page > 0) go(page - 1) }
   $('sheetBack').addEventListener('click', back)
@@ -300,7 +294,7 @@
   /* the note: what should this app be? typed, or spoken (kept as a recording for the agent) */
   var noteApp = null, playing = null
   function openNote(a) {
-    if (!a) return; noteApp = a
+    if (!a || a.sys) return; noteApp = a
     var v = (a.voice || []).slice().reverse()
     openSheet('note', a.id,
       '<div class="sub">' + esc(a.id) + (a.built ? ' · <span class="chip good">built</span>' : a.note ? ' · <span class="chip">asked</span>' : '') + '</div>' +
@@ -313,11 +307,18 @@
         return '<div class="row static" data-wf="voice note"><button class="playbtn" data-file="' + esc(x.file) + '">' + svg('play') + '</button><div class="tx"><b>Voice note ' + (v.length - i) + '</b><small>' +
           kb(x.bytes) + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + (x.transcript ? ' · ' + esc(x.transcript) : '') + '</small></div></div>'
       }).join('') +
-      (a.built ? '<button class="row" id="nOpen" data-wf="button:open app"><span class="ic">' + svg('open') + '</span><span class="tx"><b>Open the app</b><small>apps/' + esc(a.id) + '/index.html</small></span></button>' : ''),
+      (a.built && !a.hidden ? '<button class="row" id="nOpen" data-wf="button:open app"><span class="ic">' + svg('open') + '</span><span class="tx"><b>Open the app</b><small>apps/' + esc(a.id) + '/index.html</small></span></button>' : '') +
+      (a.hidden ? '<button class="row" id="nBack" data-wf="button:put back"><span class="ic">' + svg('plus') + '</span><span class="tx"><b>Put it back</b><small>Show this app on the sphere again</small></span></button>'
+        : a.built || a.name || a.note ? '<button class="row" id="nGone" data-wf="button:remove"><span class="ic">' + svg('trash') + '</span><span class="tx"><b>Remove</b><small>' + (a.built ? 'Take it off the sphere. Its files stay' : 'Empty this sphere again') + '</small></span></button>' : ''),
       { text: 'Save', icon: 'check', go: function () { saveNote(false) } })
     log('note', 'open', { app: a.id })
     $('recBtn').onclick = toggleRec
     if ($('nOpen')) $('nOpen').onclick = function () { openApp(a.id) }
+    if ($('nBack')) $('nBack').onclick = function () { noteApp = null; api('PUT', 'api/apps/' + a.id, { hidden: false }).then(function () { log('app', 'put back', { app: a.id }); toast('Back on the sphere'); closeSheet(); loadApps() }) }
+    if ($('nGone')) $('nGone').onclick = function () {
+      noteApp = null
+      api('PUT', 'api/apps/' + a.id, a.built ? { hidden: true } : { name: '', note: '' }).then(function () { log('app', 'removed', { app: a.id }); toast('Removed'); closeSheet(); loadApps() })
+    }
     ;[].forEach.call($('sheetScroll').querySelectorAll('.playbtn'), function (b) {
       b.onclick = function () {
         if (playing) { playing.pause(); var was = playing._btn; playing = null; was.innerHTML = svg('play'); if (was === b) return }
@@ -419,11 +420,12 @@
   function para(t) { return '<p style="color:var(--muted);font-size:12.5px;text-align:center;margin:10px 6px 6px;line-height:1.45">' + t + '</p>' }
 
   function renderSettings() {
+    if (page !== 1) go(1)
+    openSheet('settings', 'list', '<div class="title">Settings</div><div id="setList"></div>'); log('app', 'open', { app: 'settings' })
     $('setList').innerHTML = SET.map(function (s) { return row(s[2], s[1], sub(s[0]), 'data-set="' + s[0] + '" data-wf="setting:' + s[0] + '"') }).join('')
     ;[].forEach.call($('setList').querySelectorAll('[data-set]'), function (b) { b.onclick = function () { openSetting(b.getAttribute('data-set')) } })
-    setTimeout(function () { edgeScale($('setScroll')) }, 0)
   }
-  function openSetting(name) { var s = SET.filter(function (x) { return x[0] === name })[0]; if (!s) return; if (page !== 3) go(3); log('setting', 'open', { setting: name }); renderSetting(name, true) }
+  function openSetting(name) { var s = SET.filter(function (x) { return x[0] === name })[0]; if (!s) return; log('setting', 'open', { setting: name }); renderSetting(name, true) }
   function refreshSheet() { if (cur.kind === 'setting') renderSetting(cur.name, false) }
   var net = { rtt: null, mbps: null, busy: false, confirm: false }, clearArm = false
   function renderSetting(name, fresh) {
@@ -573,8 +575,8 @@
     function upd() { battery = Math.round(b.level * 100) + '%' + (b.charging ? ', charging' : ''); if (cur.name === 'device') refreshSheet() }
     upd(); b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd)
   }).catch(function () { })
-  addEventListener('online', function () { if (page === 3 && !cur.kind) renderSettings(); refreshSheet() })
-  addEventListener('offline', function () { if (page === 3 && !cur.kind) renderSettings(); refreshSheet() })
+  addEventListener('online', function () { refreshSheet() })
+  addEventListener('offline', function () { refreshSheet() })
 
   /* ---------- the live link: mirror, drive, and the log as it happens ---------- */
   var es = null, live = false, watches = [], lastState = null, driveCount = 0, lastDrive = ''
@@ -599,11 +601,11 @@
   /* mirror: the watch sends its state when it changes (never the idle spin, which would send all the time) */
   function mirrorPaused() { return cellular() && !store.get('mirrorCell', false) }
   function mirrorOn() { return ROLE === 'watch' && store.get('mirror', false) && !mirrorPaused() }
-  function setMirror(on) { store.set('mirror', on); log('mirror', on ? 'on' : 'off'); refreshSheet(); stateSoon(); if (page === 3 && !cur.kind) renderSettings() }
+  function setMirror(on) { store.set('mirror', on); log('mirror', on ? 'on' : 'off'); refreshSheet(); stateSoon() }
   function setDrive(on) { store.set('drive', on); log('drive', on ? 'allowed' : 'stopped'); connect(); refreshSheet() }
   function stateNow() {
     return { page: PAGES[page], sheet: cur.kind, name: cur.name || null, app: $('appview').getAttribute('data-app'), rotX: +rotX.toFixed(3), rotY: +rotY.toFixed(3),
-      scroll: { log: $('logScroll').scrollTop, settings: $('setScroll').scrollTop, sheet: $('sheetScroll').scrollTop }, wf: document.body.classList.contains('wf'), orbs: orbsOn,
+      scroll: { log: $('logScroll').scrollTop, sheet: $('sheetScroll').scrollTop }, wf: document.body.classList.contains('wf'), orbs: orbsOn,
       note: cur.kind === 'note' && $('nText') ? { name: $('nName').value, text: $('nText').value } : null, size: [watch.clientWidth, watch.clientHeight] }
   }
   var stT = 0, stLast = '', stAt = 0
@@ -625,11 +627,12 @@
       if (s.app) { if ($('appview').getAttribute('data-app') !== s.app) openApp(s.app) } else if ($('appview').classList.contains('on')) closeApp()
       if (!s.sheet && cur.kind) closeSheet()
       else if (s.sheet === 'note' && (cur.kind !== 'note' || cur.name !== s.name)) openNote(byId(s.name))
+      else if (s.sheet === 'settings' && cur.kind !== 'settings') renderSettings()
       else if (s.sheet === 'setting' && (cur.kind !== 'setting' || cur.name !== s.name)) renderSetting(s.name, true)
       else if (s.sheet === 'pick' && (cur.kind !== 'pick' || cur.name !== s.name)) pick(s.name)
       if (s.note && $('nText') && document.activeElement !== $('nText')) { $('nName').value = s.note.name; $('nText').value = s.note.text }
       if (typeof s.rotX === 'number') { rotX = s.rotX; rotY = s.rotY; vx = 0; vy = 0.0012; draw() }
-      if (s.scroll) { $('logScroll').scrollTop = s.scroll.log; $('setScroll').scrollTop = s.scroll.settings; $('sheetScroll').scrollTop = s.scroll.sheet }
+      if (s.scroll) { $('logScroll').scrollTop = s.scroll.log; $('sheetScroll').scrollTop = s.scroll.sheet }
       document.body.classList.toggle('wf', !!s.wf); if (s.page === 'clock' && !s.sheet) orbsShow(!!s.orbs)
     } finally { applying = false }
   }

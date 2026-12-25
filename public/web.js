@@ -63,6 +63,7 @@
       if (typeof j.name === 'string') a.name = j.name.slice(0, 60)
       if (typeof j.note === 'string') a.note = j.note.slice(0, 20000)
       if (typeof j.wire === 'string') a.wire = j.wire.slice(0, 20000)
+      if (typeof j.hidden === 'boolean') a.hidden = j.hidden
       a.updated = Date.now(); set('apps', r[0]); addLog({ kind: 'note', what: 'saved', app: a.id, name: a.name, note: a.note }); return answer(a)
     })
     if ((m = path.match(/^apps\/([a-z0-9-]+)\/voice$/)) && method === 'POST') return Promise.all([apps(), body.blob()]).then(function (r) {
