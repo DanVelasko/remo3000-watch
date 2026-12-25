@@ -26,7 +26,6 @@ if [ ! -f "$ZX" ] || [ "$(shasum -a 256 "$ZX" | cut -d' ' -f1)" != "$ZXSUM" ]; t
 fi
 OUT=build; rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets"
 node ../build-web.mjs "$PWD/$OUT/assets/kit" >/dev/null
-rm -f "$OUT/assets/kit/intro.mp4"          # the intro never plays on the watch
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/app.unsigned.apk" -I "$JAR" --manifest AndroidManifest.xml "$OUT/res.zip" -A "$OUT/assets" \
   --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 28 --version-code "$CODE" --version-name "$NAME"

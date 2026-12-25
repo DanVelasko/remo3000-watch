@@ -14,9 +14,9 @@ You need [Node.js](https://nodejs.org) 18 or newer. Nothing else gets installed.
 - **Windows:** double-click `start.bat`
 - **Anywhere:** `node server.mjs` (or `npm start`)
 
-Then open http://localhost:4400. The first time, REMO's intro clip plays and the kit fades in after it (click to skip; add `?intro=1` to the address to see it again). The watch sits on the left, with a panel beside it (**Live · Log · Wireframe**), and a little REMO floats in the lower right corner: click him for the tools.
+Then open http://localhost:4400. The watch sits on the left, with a panel beside it (**Live · Log · Wireframe**), and a little REMO floats in the lower right corner: click him for the tools.
 
-There is also a hosted copy, **REMO3000 Watch**, at https://remo3000.com/watch/. It is a shared, open project: see [Privacy](#privacy) before you use it.
+There is also a hosted copy, **REMO3000 Watch**, at https://remo3000.com/watch/design/. It is a shared, open project: see [Privacy](#privacy) before you use it.
 
 ## On the watch
 
@@ -103,7 +103,7 @@ Things to know:
 
 Run on your own computer, the kit keeps everything in this folder (`data/`) and sends nothing anywhere.
 
-The hosted copy at remo3000.com/watch is different on purpose: it is a shared, open project, and what is made there helps develop programs for communal use, in an open source way. As of this version it keeps your work in your own browser. The full text is in [public/privacy.html](public/privacy.html). If you don't want to take part, do what you are doing now: copy this repository and run it on your own device.
+The hosted copy at remo3000.com/watch/design is different on purpose: it is a shared, open project, and what is made there helps develop programs for communal use, in an open source way. As of this version it keeps your work in your own browser. The full text is in [public/privacy.html](public/privacy.html). If you don't want to take part, do what you are doing now: copy this repository and run it on your own device.
 
 To host a copy yourself, `node build-web.mjs` puts a plain static site in `dist/`.
 
