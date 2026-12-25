@@ -42,8 +42,10 @@
   L.call = call; L.look = look
   L.code = function () { return call('new', {}).then(function (c) { return look().then(function () { return c }) }) }
   L.claim = function (code) { return call('claim', { code: code }).then(look) }
-  L.signup = function (n, p) { return call('signup', { name: n, password: p }).then(look) }
-  L.login = function (n, p) { return call('login', { name: n, password: p }).then(look) }
+  /* the site's own account page does the rest: Face ID, passkeys and codes. It comes back here afterwards. */
+  function away(q) { location.href = '/account/?' + q + 'next=' + encodeURIComponent(location.pathname); return new Promise(function () { }) }
+  L.signup = function (n, p) { return call('signup', { name: n, password: p }).then(function () { return away('safe=1&') }) }
+  L.login = function (n, p) { return call('login', { name: n, password: p }).then(function (r) { return r.need ? away('') : look() }) }
   L.logout = function () { return call('logout', {}).then(look) }
   L.remove = function (p) { return call('delete', { password: p }).then(look) }
   L.ready = can ? look() : Promise.resolve(L.me)

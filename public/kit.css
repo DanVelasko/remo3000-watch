@@ -394,7 +394,7 @@ body.redlining .remo { display: none; } body.redlining .notice { z-index: 905; }
 .wka-f input[hidden] { display: none; } .wka-f small { display: block; margin: -2px 0 12px; }
 .wka-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .wka-b { padding: 9px 16px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--ink); font-size: 13.5px; font-weight: 550; text-decoration: none; } .wka-b.main { background: var(--accent); color: var(--accent-ink); } .wka-b:disabled { opacity: .5; }
-.wka-l { display: block; padding: 6px 0; color: var(--accent); font-size: 13px; background: none; text-align: left; }
+.wka-l { display: block; text-decoration: none; padding: 6px 0; color: var(--accent); font-size: 13px; background: none; text-align: left; }
 .wka-say { min-height: 1.4em; margin-top: 8px !important; } .wka-say.bad { color: #ffb4a8; }
 
 /* the first time, on the simulator's screen: the code to scan, then the account */

@@ -12,9 +12,9 @@
     function form(kind, title, text) {
       var up = kind === 'signup'
       box.innerHTML = '<div class="wka-one"><b class="wka-t">' + title + '</b><p>' + text + '</p><form class="wka-f">' +
-        '<label>Username<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="24" required></label>' +
+        '<label>Username or email<input name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required></label>' +
         '<label>Password<input name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" maxlength="200" required></label>' +
-        (up ? '<small>At least 8 characters. Keep it somewhere safe: there is no email, so a forgotten password can’t be reset.</small>' : '') +
+        (up ? '<small>At least 8 characters. Keep it somewhere safe: a forgotten password can’t be reset.</small>' : '') +
         '<button class="wka-b main">' + (up ? 'Create account' : 'Log in') + '</button><p class="wka-say" role="status"></p></form>' +
         '<button class="wka-l" data-go="' + (up ? 'login' : 'signup') + '">' + (up ? 'I already have an account' : 'Create an account instead') + '</button>' +
         (scanned ? '' : '<button class="wka-l" data-go="code">Back to the code</button>') + '</div>'
@@ -49,7 +49,7 @@
     function account() {
       var n = L.me.watches.length
       box.innerHTML = '<div class="wka-one"><b class="wka-t">Logged in as ' + esc(L.me.name) + '</b><p>' + (note || (n ? (n > 1 ? n + ' watches are' : 'Your watch is') + ' connected. ' : '') + 'What you make in the watch kit is kept in this account, on every screen you log in on.') + '</p><p class="wka-say" role="status"></p><div class="wka-row">' + openKit() +
-        '<button class="wka-b" data-go="code">Connect a watch</button><button class="wka-b" data-do="logout">Log out</button></div><button class="wka-l" data-go="remove">Delete my account</button></div>'
+        '<button class="wka-b" data-go="code">Connect a watch</button><button class="wka-b" data-do="logout">Log out</button></div><a class="wka-l" href="/account/">Password, Face ID and passkeys</a><button class="wka-l" data-go="remove">Delete my account</button></div>'
       note = ''
     }
     function remove() {
