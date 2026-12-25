@@ -7,68 +7,116 @@
 <link rel="stylesheet" href="../../kit.css">
 <script src="../../app.js"></script>
 <style>
-  .row.txt { display: block; text-align: left; } .row.txt b { white-space: normal; font-weight: 500; user-select: text; -webkit-user-select: text; }
-  .row.txt.on { outline: 2px solid #fff; }
-  .acts { display: flex; gap: 8px; margin: 8px 0 2px; }
-  .mini { border: 0; border-radius: 999px; padding: 9px 14px; font: 600 13px var(--font); color: #fff; background: #2a2e35; } .mini.main { background: #fff; color: #000; }
-  .edge.stop { background: #ff453a; color: #fff; }
-  .heard { user-select: text; -webkit-user-select: text; }
+  body.app { --tx: 20px; }
+  .top { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+  .top .title { margin: 0; }
+  .gear { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #2a2e35; color: #fff; display: grid; place-items: center; padding: 0; }
+  .gear svg, .ic svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .heard { font-size: var(--tx); line-height: 1.35; color: #fff; text-align: left; min-height: 96px; user-select: text; -webkit-user-select: text; }
+  .heard.idle { color: var(--muted); text-align: center; }
+  .heard.live { outline: 2px solid #ff453a; }
+  .old { padding: 10px 14px; margin-bottom: 8px; border-radius: 16px; background: var(--s1); font-size: calc(var(--tx) * .8); line-height: 1.35; color: var(--ink2); user-select: text; -webkit-user-select: text; }
+  .old.on { outline: 2px solid #fff; color: #fff; }
+  .old small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .scroll { padding-bottom: 96px; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 5%; display: flex; justify-content: center; align-items: center; gap: 10px; z-index: 5; pointer-events: none; }
+  .ic { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; border: 0; padding: 0; background: #2a2e35; color: #fff; display: grid; place-items: center; }
+  .ic:active { filter: brightness(1.4); }
+  .ic[disabled] { opacity: .35; }
+  .ic.mic { width: 62px; height: 62px; background: #fff; color: #000; }
+  .ic.mic.on { background: #ff453a; color: #fff; }
+  .ic.did { background: #34c759; }
+  .sizes { display: none; justify-content: center; gap: 8px; margin: 0 0 10px; }
+  .sizes.on { display: flex; }
+  .sizes button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: #2a2e35; color: #fff; font-weight: 600; }
+  .sizes button.on { background: #fff; color: #000; }
+  .tip { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); z-index: 6; padding: 7px 14px; border-radius: 999px; background: #fff; color: #000; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+  .tip.on { opacity: 1; }
 </style>
 </head>
 <body class="app">
-<!-- Voice to text: speak, see the words, keep them. The list is saved with Kit.save (data/store/voice.json). -->
+<!-- Voice to text: tap the mic and talk; it keeps listening until you tap it again. The text is yours to copy
+     (the watch's clipboard), send (the watch's "send to" list) or throw away. The gear sets the text size.
+     Kept with Kit.save (data/store/voice.json): { lines: [{ t, text }], size }. SIZES is the list of text sizes. -->
 <div class="scroll" id="sc">
-  <div class="title">Voice to text</div>
-  <div class="heard" id="live">Tap Speak and talk</div>
+  <div class="top"><div class="title">Voice to text</div><button class="gear" id="gear" aria-label="Text size"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/></svg></button></div>
+  <div class="sizes" id="sizes"></div>
+  <div class="heard idle" id="live">Tap the mic and talk</div>
   <div id="list"></div>
 </div>
-<button class="edge" id="go">Speak</button>
+<div class="tip" id="tip"></div>
+<div class="bar">
+  <button class="ic" id="copy" aria-label="Copy" disabled><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></svg></button>
+  <button class="ic mic" id="go" aria-label="Speak"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+  <button class="ic" id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z"/></svg></button>
+  <button class="ic" id="bin" aria-label="Throw away" disabled><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7M10 10.5v5.5M14 10.5v5.5"/></svg></button>
+</div>
 <script>
-/* One talk: Speak listens until you press Stop, phrase after phrase, joined into one text. Tap a text to pick it,
-   then Copy (to the watch's clipboard, to paste anywhere) or Remove. Copy all takes every text. */
-var lines = [], rec = null, going = false, said = '', picked = -1, live = document.getElementById('live'), go = document.getElementById('go')
+var SIZES = [['S', 16], ['M', 20], ['L', 25], ['XL', 31]]
+var $ = function (id) { return document.getElementById(id) }
+var lines = [], size = 20, picked = -1, going = false, rec = null, said = '', now = '', live = $('live'), go = $('go')
+
+/* ---- what is on the screen ---- */
+function current() { return going ? (said + (now ? (said ? ' ' : '') + now : '')) : picked >= 0 && lines[picked] ? lines[picked].text : '' }
 function draw() {
-  var h = lines.length ? '<div class="acts"><button class="mini" id="all">Copy all</button></div>' : ''
-  h += lines.slice().reverse().map(function (l, k) {
-    var i = lines.length - 1 - k, on = i === picked
-    return '<div class="row txt' + (on ? ' on' : '') + '" data-i="' + i + '"><span class="tx"><b>' + Kit.esc(l.text) + '</b><small>' + new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (on ? '' : ' · tap to copy or remove') + '</small>' +
-      (on ? '<span class="acts"><button class="mini main" data-do="copy">Copy</button><button class="mini" data-do="gone">Remove</button></span>' : '') + '</span></div>'
-  }).join('')
-  document.getElementById('list').innerHTML = h
+  document.body.style.setProperty('--tx', size + 'px')
+  var t = current()
+  live.textContent = t || (going ? 'Listening…' : 'Tap the mic and talk'); live.classList.toggle('idle', !t); live.classList.toggle('live', going)
+  $('list').innerHTML = lines.map(function (l, i) { return i === picked && !going ? '' : '<div class="old" data-i="' + i + '">' + Kit.esc(l.text) + '<small>' + new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '</small></div>' }).reverse().join('')
+  var has = !going && picked >= 0; $('copy').disabled = $('send').disabled = $('bin').disabled = !has
+  $('sizes').innerHTML = SIZES.map(function (s) { return '<button data-s="' + s[1] + '" class="' + (s[1] === size ? 'on' : '') + '">' + s[0] + '</button>' }).join('')
 }
-function copy(t, what) { Kit.copy(t).then(function (ok) { Kit.buzz(25); live.textContent = ok ? 'Copied' + what : 'Could not copy here'; Kit.log('copied', { letters: t.length }) }) }
-document.getElementById('list').onclick = function (e) {
-  if (e.target.id === 'all') return copy(lines.map(function (l) { return l.text }).join('\n'), ' everything')
-  var r = e.target.closest('.row'); if (!r) return
-  var i = +r.getAttribute('data-i'), act = e.target.getAttribute('data-do')
-  if (act === 'copy') return copy(lines[i].text, '')
-  if (act === 'gone') { lines.splice(i, 1); picked = -1; Kit.save({ lines: lines }); return draw() }
-  picked = picked === i ? -1 : i; draw()
+function keep() { Kit.save({ lines: lines, size: size }) }
+var tipT = 0
+function tip(t, el) { $('tip').textContent = t; $('tip').classList.add('on'); clearTimeout(tipT); tipT = setTimeout(function () { $('tip').classList.remove('on') }, 1600); if (el) { el.classList.add('did'); setTimeout(function () { el.classList.remove('did') }, 700) } }
+$('list').onclick = function (e) { var r = e.target.closest('.old'); if (!r || going) return; picked = +r.getAttribute('data-i'); draw(); $('sc').scrollTop = 0 }
+$('gear').onclick = function () { $('sizes').classList.toggle('on') }
+$('sizes').onclick = function (e) { var s = +e.target.getAttribute('data-s'); if (!s) return; size = s; keep(); draw(); Kit.log('text size', { size: s }) }
+
+/* ---- copy, send, throw away: the text showing ---- */
+$('copy').onclick = function () {
+  var t = current(); if (!t) return
+  Kit.copy(t).then(function (ok) {
+    var app = null; try { app = window.WatchKitApp || (parent !== window && parent.WatchKitApp) } catch (e) { }
+    var landed = app && app.clip ? app.clip() === t : ok                  // in the watch app, read the clipboard back to be sure
+    Kit.buzz(landed ? 30 : [40, 60, 40]); tip(landed ? 'Copied' : 'Could not copy', landed ? $('copy') : null); Kit.log('copied', { letters: t.length, landed: !!landed })
+  })
 }
-Kit.load().then(function (d) { lines = d.lines || []; draw() })
-var HAS_APP = false; try { HAS_APP = !!(window.WatchKitApp || (parent !== window && parent.WatchKitApp)) } catch (e) { }
-Kit.log('speech engine', { engine: Kit.speech.engine, watchApp: HAS_APP })
-if (!Kit.speech.available) { live.textContent = 'This browser has no speech recognition. Use the mic on an app\u2019s note instead: it keeps a recording your agent can turn into text.'; go.style.display = 'none' }
-function show(now) { live.textContent = (said + (now ? (said ? ' ' : '') + now : '')) || 'Listening…' }
-function keep() {
-  if (said) { lines.push({ t: Date.now(), text: said }); Kit.save({ lines: lines }); Kit.log('heard', { words: said.split(/\s+/).length }); picked = lines.length - 1; draw() }
-  live.textContent = said ? 'Kept. Tap Speak to add another' : 'Tap Speak and talk'; said = ''
+$('send').onclick = function () {
+  var t = current(); if (!t) return
+  Kit.log('sent', { text: t })                                           // the computer the watch is connected to gets it in the log
+  Kit.share(t).then(function (ok) { Kit.buzz(30); tip(ok ? 'Choose where to send it' : 'Sent to the computer', $('send')) })
 }
-function hear() {                         // one phrase; when it ends, the next starts, until Stop
+$('bin').onclick = function () {
+  if (picked < 0) return
+  lines.splice(picked, 1); picked = lines.length - 1; keep(); draw(); Kit.buzz(20); tip('Thrown away')
+}
+
+/* ---- listening: on and on until the mic is tapped again ---- */
+function finish(why) {
+  going = false; rec = null; go.classList.remove('on')
+  var t = (said + (now ? (said ? ' ' : '') + now : '')).trim(); said = now = ''
+  if (t) { lines.push({ t: Date.now(), text: t }); picked = lines.length - 1; keep(); Kit.log('heard', { words: t.split(/\s+/).length }) }
+  draw(); if (why) tip(why)
+}
+function phrase(t) { if (t) said += (said ? ' ' : '') + t; now = ''; draw() }
+function hearOnce() {                     // where the engine only does one phrase at a time: ask again the moment it ends
   rec = Kit.speech.listen({
-    partial: function (t) { show(t) },
-    done: function (t) { rec = null; if (t) said += (said ? ' ' : '') + t; show(''); if (going) setTimeout(hear, 150); else keep() },
-    error: function (why) {
-      rec = null
-      if (going && /hear anything|catch/i.test(why)) return setTimeout(hear, 150)      // a pause is not the end
-      var was = going; going = false; go.textContent = 'Speak'; go.classList.remove('stop'); keep(); if (was && !/hear anything/i.test(why)) live.textContent = why
-    }
+    partial: function (t) { now = t; draw() },
+    done: function (t) { rec = null; phrase(t); if (going) hearOnce(); else finish() },
+    error: function (why) { rec = null; if (going && /hear anything|catch/i.test(why)) return hearOnce(); finish(/hear anything/i.test(why) ? '' : why) }
   })
 }
 go.onclick = function () {
-  if (going) { going = false; go.textContent = 'Speak'; go.classList.remove('stop'); if (rec) rec.stop(); else keep(); return }
-  going = true; said = ''; go.textContent = 'Stop speaking'; go.classList.add('stop'); show(''); hear()
+  if (going) { going = false; go.classList.remove('on'); if (rec) rec.stop(); else finish(); return }
+  if (!Kit.speech.available) return tip('No speech to text here')
+  going = true; said = now = ''; go.classList.add('on'); draw(); Kit.buzz(20)
+  if (Kit.speech.continuous) rec = Kit.speech.listen({ continuous: true, partial: function (t) { now = t; draw() }, phrase: phrase, done: function () { finish() }, error: function (why) { finish(why) } })
+  else hearOnce()
 }
+Kit.load().then(function (d) { lines = d.lines || []; size = d.size || 20; picked = lines.length - 1; draw() })
+Kit.log('speech engine', { engine: Kit.speech.engine, continuous: !!Kit.speech.continuous })
+draw()
 </script>
 </body>
 </html>

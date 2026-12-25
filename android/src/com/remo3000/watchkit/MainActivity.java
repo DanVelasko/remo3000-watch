@@ -68,8 +68,34 @@ public class MainActivity extends Activity {
                 hear();
             } });
         }
+        /** Keeps listening, phrase after phrase with no pause between, until stopListening: "watchspeech" events partial, phrase, then final. */
+        @android.webkit.JavascriptInterface public void listenOn() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                keepOn = true;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 2); return; }
+                hush(true); hear();
+            } });
+        }
         @android.webkit.JavascriptInterface public void stopListening() {
-            runOnUiThread(new Runnable() { @Override public void run() { if (ear != null) try { ear.stopListening(); } catch (Exception e) { } } });
+            runOnUiThread(new Runnable() { @Override public void run() {
+                boolean was = keepOn; keepOn = false;
+                if (ear != null) try { ear.stopListening(); } catch (Exception e) { }
+                if (was) { hush(false); web.postDelayed(new Runnable() { @Override public void run() { if (!keepOn) heard("final", ""); } }, 700); }   // the last words get a moment to arrive
+            } });
+        }
+        /** What is on the watch's clipboard now (to check a copy landed). */
+        @android.webkit.JavascriptInterface public String clip() {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                android.content.ClipData d = cm == null ? null : cm.getPrimaryClip();
+                return d == null || d.getItemCount() == 0 ? "" : String.valueOf(d.getItemAt(0).coerceToText(MainActivity.this));
+            } catch (Exception e) { return ""; }
+        }
+        /** Text to another app on the watch: the watch's own "send to" list. */
+        @android.webkit.JavascriptInterface public void share(final String text) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text), "Send")); } catch (Exception e) { }
+            } });
         }
         /** The app ball, drawn by the app: the page hands it the places and the picture, covers it while a sheet is up, closes it on leaving. */
         @android.webkit.JavascriptInterface public boolean ballOpen(final String json) { runOnUiThread(new Runnable() { public void run() { ball.open(json); } }); return true; }
@@ -90,6 +116,17 @@ public class MainActivity extends Activity {
         }
     }
     android.speech.SpeechRecognizer ear;
+    boolean keepOn;                 // listening on and on (listenOn), until stopListening
+    Intent earAsk;
+    /** While it keeps listening, the speech service's start and stop chimes are silenced, or they would sound every few seconds. */
+    void hush(boolean on) {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            int how = on ? android.media.AudioManager.ADJUST_MUTE : android.media.AudioManager.ADJUST_UNMUTE;
+            am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, how, 0); am.adjustStreamVolume(android.media.AudioManager.STREAM_SYSTEM, how, 0);
+        } catch (Exception e) { }
+    }
+    void again() { if (keepOn && ear != null && earAsk != null) try { ear.startListening(earAsk); } catch (Exception e) { hear(); } }
     void heard(final String kind, final String text) {
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('watchspeech',{detail:{kind:'" + kind + "',text:" + org.json.JSONObject.quote(text == null ? "" : text) + "}}))", null);
     }
@@ -110,8 +147,11 @@ public class MainActivity extends Activity {
                 @Override public void onEndOfSpeech() { }
                 @Override public void onEvent(int t, Bundle b) { }
                 @Override public void onPartialResults(Bundle b) { String t = first(b); if (t.length() > 0) heard("partial", t); }
-                @Override public void onResults(Bundle b) { heard("final", first(b)); }
+                @Override public void onResults(Bundle b) { if (keepOn) { String t = first(b); if (t.length() > 0) heard("phrase", t); again(); } else heard("final", first(b)); }
                 @Override public void onError(int e) {
+                    if (keepOn && (e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT || e == android.speech.SpeechRecognizer.ERROR_CLIENT)) { again(); return; }   // a pause is not the end
+                    if (keepOn && e == android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY) { web.postDelayed(new Runnable() { @Override public void run() { if (keepOn) { try { ear.cancel(); } catch (Exception x) { } again(); } } }, 120); return; }
+                    if (keepOn) { keepOn = false; hush(false); }
                     heard("error", e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Didn't hear anything"
                         : e == android.speech.SpeechRecognizer.ERROR_NETWORK || e == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == android.speech.SpeechRecognizer.ERROR_SERVER ? "The speech service needs the internet"
                         : e == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "The microphone was not allowed" : "The speech service stopped (" + e + ")");
@@ -121,6 +161,11 @@ public class MainActivity extends Activity {
             i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            // ask the service to wait through long pauses before it calls a phrase finished (it may not honour this)
+            i.putExtra("android.speech.extras.SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS", 8000L);
+            i.putExtra("android.speech.extras.SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS", 8000L);
+            i.putExtra("android.speech.extras.SPEECH_INPUT_MINIMUM_LENGTH_MILLIS", 20000L);
+            earAsk = i;
             ear.startListening(i);
         } catch (Exception e) { heard("error", "The speech service could not start"); }
     }
@@ -315,6 +360,10 @@ public class MainActivity extends Activity {
         if (has) web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
-    @Override protected void onPause() { super.onPause(); web.onPause(); }
+    @Override protected void onPause() {
+        super.onPause();
+        if (keepOn) { keepOn = false; hush(false); if (ear != null) try { ear.cancel(); } catch (Exception e) { } heard("final", ""); }   // the chimes come back if the app is left mid-listen
+        web.onPause();
+    }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
 }

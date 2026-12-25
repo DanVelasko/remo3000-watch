@@ -5,6 +5,7 @@
      Kit.save(object)          keeps one JSON object for this app (data/store/<id>.json on the computer)
      Kit.log(what, extra)      adds a line to the watch's log
      Kit.buzz(ms or [pattern]) vibrates, where the device can
+     Kit.share(text)           → a promise of true once the watch's "send to" list (or the browser's share) has it
      Kit.copy(text)            → a promise of true once the text is on the clipboard (the watch's own, in the watch app)
      Kit.speech.available      whether this browser can turn speech into text
      Kit.speech.listen({ partial(text), done(text), error(why) })  → { stop() }
@@ -33,11 +34,19 @@
       if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true }, old)
       return Promise.resolve(old())
     },
+    /* text to another app (the watch's own "send to" list, or the browser's share); → a promise of true if something took it */
+    share: function (t) {
+      t = String(t == null ? '' : t)
+      try { var app = window.WatchKitApp || (parent !== window && parent.WatchKitApp); if (app && app.share) { app.share(t); return Promise.resolve(true) } } catch (e) { }
+      if (navigator.share) return navigator.share({ text: t }).then(function () { return true }, function () { return false })
+      return Promise.resolve(false)
+    },
     buzz: function (p) { try { if (navigator.vibrate) navigator.vibrate(p) } catch (e) { } },
     esc: function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) },
     speech: {
       available: !!SR || NATIVE_EAR,
       engine: NATIVE_EAR ? 'watch' : SR ? 'browser' : 'none',
+      continuous: !!(NATIVE_EAR && EAR.listenOn),          // can keep listening until stopped: listen({ continuous: true, phrase(text), … })
       listen: function (on) {
         on = on || {}
         if (NATIVE_EAR) {                                       // the watch's own speech service, through the watch app
@@ -45,11 +54,12 @@
           var hear = function (e) {
             var d = e.detail || {}; if (over) return
             if (d.kind === 'partial') { if (on.partial) on.partial(d.text) }
+            else if (d.kind === 'phrase') { if (on.phrase) on.phrase(d.text) }
             else if (d.kind === 'final') { over = true; top.removeEventListener('watchspeech', hear); if (on.done) on.done(d.text) }
             else if (d.kind === 'error') { over = true; top.removeEventListener('watchspeech', hear); if (on.error) on.error(d.text) }
           }
           top.addEventListener('watchspeech', hear); addEventListener('pagehide', function () { top.removeEventListener('watchspeech', hear) })
-          try { EAR.listen() } catch (e) { if (on.error) on.error('Couldn\u2019t start listening') }
+          try { if (on.continuous && EAR.listenOn) EAR.listenOn(); else EAR.listen() } catch (e) { if (on.error) on.error('Couldn\u2019t start listening') }
           return { stop: function () { try { EAR.stopListening() } catch (e) { } } }
         }
         if (!SR) { if (on.error) on.error('This browser has no speech recognition'); return { stop: function () { } } }
