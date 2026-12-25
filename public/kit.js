@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.11'
+  var VERSION = '1.12'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -25,6 +25,7 @@
   /* ---------- icons (24 × 24, stroked) ---------- */
   var I = {
     back: '<path d="M15 5l-7 7 7 7"/>',
+    down: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
     gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>',
     wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.3" r="1.3" fill="currentColor" stroke="none"/>',
     cast: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
@@ -86,7 +87,7 @@
     var d = $('dots').children; for (var k = 0; k < d.length; k++) d[k].classList.toggle('on', k === i)
     $('dots').classList.toggle('lift', i === 1); $('dots').classList.toggle('hide', i === 0); $('clock').classList.toggle('dim', i === 0); if (i !== 0) orbsShow(false)
     log('page', 'open', { page: PAGES[i] })
-    if (i === 0) drawFace(); if (i === 1) kick()
+    if (i === 0) drawFace(); if (i === 1) wake()
     setTimeout(function () { edgeScaleAll(); stateSoon(); layoutSoon() }, 400)
   }
   function swipeable(el, edgeOnly) {
@@ -140,7 +141,7 @@
   function globeSize() { globe.width = Math.round(watch.clientWidth * gdpr); globe.height = Math.round(watch.clientHeight * gdpr) }
   function build() {
     balls.forEach(function (b) { b.el.remove() }); balls = []
-    var all = apps.concat([{ id: 'settings', name: 'Settings', sys: true, built: true }])     // Settings lives on the sphere, like any app
+    var all = apps.concat([{ id: 'settings', name: 'Settings', sys: true, built: true }, { id: 'update', name: 'Update', sys: true, built: true }])     // Settings lives on the sphere, like any app
     while (all.length < PLACES) all.push({ id: '', spare: true })         // the rest of the ball: plain spheres, each a place for a new app
     var n = all.length, step = Math.max(1, Math.round(n * 0.38))
     function gcd(a, b) { return b ? gcd(b, a % b) : a }
@@ -150,11 +151,11 @@
       var el = document.createElement('div')
       var empty = a.spare || a.hidden || !(a.built || a.name || a.note || (a.voice && a.voice.length))
       el.className = 'ball' + (a.sys ? ' built sys' : empty ? ' blank' : a.built ? ' built' : ' asked')
-      el.innerHTML = empty ? '' : a.sys ? svg('gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '<b>' + esc((a.name || '?').slice(0, 1).toUpperCase()) + '</b>'
+      el.innerHTML = empty ? '' : a.sys ? svg(a.id === 'update' ? 'down' : 'gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '<b>' + esc((a.name || '?').slice(0, 1).toUpperCase()) + '</b>'
       if (!a.spare) el.setAttribute('data-wf', 'app:' + a.id + (a.name ? ' ' + a.name : ''))
       S.appendChild(el); balls.push({ el: el, app: a, x: Math.cos(th) * r, y: y, z: Math.sin(th) * r })
     })
-    draw(); kick()
+    draw(); wake()
   }
   function draw() {
     var W = watch.clientWidth, H = watch.clientHeight, R = sphereR(), cx = W / 2, cy = H * 0.46, u = Math.min(1, W / 480)
@@ -166,7 +167,7 @@
       var k = 0.84 + 0.16 * f                                             // a little perspective: far balls sit nearer the middle
       b.el.style.transform = 'translate(' + (cx + x * R * k).toFixed(1) + 'px,' + (cy + y * R * k).toFixed(1) + 'px) scale(' + ((0.42 + 0.58 * f) * u).toFixed(3) + ')'
       if (z > fz && b.app.name && !b.el.classList.contains('blank')) { fz = z; front = b.app }
-      b.el.style.setProperty('--dark', (0.86 * (1 - f * f)).toFixed(2)); b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
+      var sh = Math.round((1 - f * f) * 5); if (sh !== b.sh) { b.sh = sh; b.el.setAttribute('data-s', sh) } b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
     }
     var nm = front ? front.name : ''; if (nm !== shownName) { shownName = nm; $('sphereName').textContent = nm; $('sphereName').classList.toggle('on', !!nm) }   // the name of the app facing you
   }
@@ -174,12 +175,14 @@
     raf = 0
     if (!drag) { rotY += vy; rotX += vx; vy *= 0.985; vx *= 0.94; if (Math.abs(vy) < 0.0016) vy = vy < 0 ? -0.0016 : 0.0016 }
     rotX = Math.max(-1.1, Math.min(1.1, rotX)); draw()
-    if (page === 1 && !cur.kind && !document.hidden) kick()
+    if (page === 1 && !cur.kind && !document.hidden && (drag || Date.now() < awake || Math.abs(vy) > 0.0017 || Math.abs(vx) > 0.0005)) kick()   // it rests a few seconds after the last touch
   }
+  var awake = 0
   function kick() { if (!raf) raf = requestAnimationFrame(tickSphere) }
+  function wake() { awake = Date.now() + 6000; kick() }
   document.addEventListener('visibilitychange', kick)
   function ballAt(el) { for (var i = 0; i < balls.length; i++) if (balls[i].el === el || balls[i].el.contains(el)) return balls[i].app; return null }
-  function launch(a) { if (!a) return; if (a.spare) return newApp(); if (a.sys) return renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
+  function launch(a) { if (!a) return; if (a.spare) return newApp(); if (a.sys) return a.id === 'update' ? openUpdate() : renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
   S.addEventListener('pointerdown', function (e) {
     var r = watch.getBoundingClientRect(), x = (e.clientX - r.left) / r.width
     if (x < 0.13 || x > 0.87) return                                      // the edges turn the page
@@ -196,10 +199,10 @@
   S.addEventListener('pointerup', function () {
     var d = drag; drag = null; if (!d) return; clearTimeout(d.hold)
     if (d.held) return
-    if (d.moved) { $('sphereHint').style.opacity = 0; store.set('spun', true); log('apps', 'spun'); kick(); stateSoon(); return }
-    var a = ballAt(d.el); if (a) launch(a); else kick()
+    if (d.moved) { $('sphereHint').style.opacity = 0; store.set('spun', true); log('apps', 'spun'); wake(); stateSoon(); return }
+    var a = ballAt(d.el); if (a) launch(a); else wake()
   })
-  S.addEventListener('pointercancel', function () { if (drag) clearTimeout(drag.hold); drag = null; kick() })
+  S.addEventListener('pointercancel', function () { if (drag) clearTimeout(drag.hold); drag = null; wake() })
   if (store.get('spun', false)) $('sphereHint').style.opacity = 0
 
   /* ---------- the clock: a plain white analogue face (numerals 1–12 facing outward, pointed hands, a white dot).
@@ -291,7 +294,7 @@
     if (cur.kind === 'note') saveNote(true)
     stopRec(true); stopMicTest(); if (playing) { playing.pause(); playing = null }
     $('sheet').classList.remove('on'); $('clock').classList.toggle('dim', page === 0); log(cur.kind, 'close', cur.kind === 'note' ? { app: cur.name } : cur.kind === 'pick' ? { hour: cur.name } : { setting: cur.name })
-    var was = cur.kind; cur = { kind: null }; kick(); stateSoon(); layoutSoon()
+    var was = cur.kind; cur = { kind: null }; wake(); stateSoon(); layoutSoon()
     if (was === 'setting') renderSettings()                                // back from one setting: the list again
   }
   function back() { if ($('appview').classList.contains('on')) return closeApp(); if (cur.kind) return closeSheet(); if (page > 0) go(page - 1) }
@@ -431,6 +434,19 @@
     $('setList').innerHTML = SET.map(function (s) { return row(s[2], s[1], sub(s[0]), 'data-set="' + s[0] + '" data-wf="setting:' + s[0] + '"') }).join('')
     ;[].forEach.call($('setList').querySelectorAll('[data-set]'), function (b) { b.onclick = function () { openSetting(b.getAttribute('data-set')) } })
   }
+  /* Update: one banner. In the watch app a tap fetches the newest build and hands it to the watch to install. */
+  var upSay = ''
+  function openUpdate() {
+    var can = !!(APP && APP.update), now = can && APP.version ? ' · this is build ' + APP.version() : ''
+    openSheet('update', 'app', '<button class="up-banner" id="upGo" data-wf="button:update remo"><img alt="" src="remo.png"><span><b>Update REMO</b><i id="upSay">' + esc(upSay || (can ? 'Tap to get the newest version' + now : 'Updates happen in the watch app')) + '</i></span></button>')
+    $('upGo').onclick = function () { if (!can) return toast('Open this on the watch'); upTell('Checking…'); log('update', 'asked'); try { APP.update() } catch (e) { upTell('Could not start') } }
+  }
+  function upTell(t) { upSay = t; if ($('upSay')) $('upSay').textContent = t }
+  addEventListener('watchupdate', function (e) {
+    var d = e.detail || {}
+    upTell(d.state === 'current' ? 'You have the newest version' : d.state === 'loading' ? 'Downloading… ' + (d.pct || 0) + '%' : d.state === 'ready' ? 'Tap Install when the watch asks' : d.state === 'done' ? 'Updated' : 'Could not update: ' + (d.why || 'try again'))
+    if (d.state !== 'loading') log('update', d.state, d.why ? { why: d.why } : null)
+  })
   function openSetting(name) { var s = SET.filter(function (x) { return x[0] === name })[0]; if (!s) return; log('setting', 'open', { setting: name }); renderSetting(name, true) }
   function refreshSheet() { if (cur.kind === 'setting') renderSetting(cur.name, false) }
   var net = { rtt: null, mbps: null, busy: false, confirm: false }, clearArm = false
@@ -671,7 +687,7 @@
       else if (c.do === 'type') {
         var f = document.activeElement; if (!f || !/INPUT|TEXTAREA/.test(f.tagName)) f = $('nText') || null
         if (!f) { ok = false; why = 'no text field open' } else { f.value += String(c.text || ''); f.dispatchEvent(new Event('input', { bubbles: true })) }
-      } else if (c.do === 'spin') { rotY += (+c.dx || 0) * Math.PI; rotX -= (+c.dy || 0) * Math.PI; vy = 0.0012; vx = 0; draw(); kick() }
+      } else if (c.do === 'spin') { rotY += (+c.dx || 0) * Math.PI; rotX -= (+c.dy || 0) * Math.PI; vy = 0.0012; vx = 0; draw(); wake() }
       else if (c.do === 'wireframe') wire(c.on)
       else if (c.do === 'look') { /* the answer carries the screen, below */ }
       else if (c.do === 'reload') setTimeout(function () { location.reload() }, 400)

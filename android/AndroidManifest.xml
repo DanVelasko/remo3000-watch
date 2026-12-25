@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- REMO3000 Watch: the Watch Kit as an app. Everything it shows is packed inside it; it has no account and
-     talks to no server, unless you scan a code to show the kit that runs on your own computer. The permissions: the microphone for the voice app, vibration for taps, and the
+     talks to no server, unless you scan a code to show the kit that runs on your own computer, or tap Update (which fetches the newest build of this app from the kit's site). The permissions: the microphone for the voice app, vibration for taps, and the
      internet only for the kit's own Settings checks (ping, speed) and for links you open. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.remo3000.watchkit">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- to hand a newer build of this app to the watch to install, when you tap Update -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- the camera: only to scan the code that connects the watch to the kit on your computer -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

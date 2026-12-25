@@ -57,9 +57,71 @@ public class MainActivity extends Activity {
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Watch Kit", text == null ? "" : text));
             } });
         }
+        /** This build's number. */
+        @android.webkit.JavascriptInterface public String version() {
+            try { return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return ""; }
+        }
+        /** Fetches the newest build from the kit's site and hands it to the watch to install. The page hears "watchupdate" events. */
+        @android.webkit.JavascriptInterface public void update() {
+            if (updating) return; updating = true;
+            new Thread(new Runnable() { @Override public void run() { try { fetchUpdate(); } catch (Throwable e) { say("failed", 0, e.getClass().getSimpleName()); } updating = false; } }).start();
+        }
         @android.webkit.JavascriptInterface public void disconnect() {
             runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
         }
+    }
+    static final String SITE = "https://remo3000.com/watch/";
+    volatile boolean updating;
+    void say(final String state, final int pct, final String why) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('watchupdate',{detail:{state:'" + state + "',pct:" + pct + ",why:'" + (why == null ? "" : why.replaceAll("[^A-Za-z0-9 .]", "")) + "'}}))", null);
+        } });
+    }
+    java.net.HttpURLConnection get(String address) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(address).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setUseCaches(false);
+        if (c.getResponseCode() != 200) throw new java.io.IOException("the site answered " + c.getResponseCode());
+        return c;
+    }
+    void fetchUpdate() throws Exception {
+        int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        java.net.HttpURLConnection v = get(SITE + "version.txt?t=" + System.currentTimeMillis());
+        java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(v.getInputStream()));
+        String line = r.readLine(); r.close();
+        int newest = Integer.parseInt(line == null ? "0" : line.trim().split("\\s+")[0]);
+        if (newest <= mine) { say("current", 0, null); return; }
+        say("loading", 0, null);
+        java.net.HttpURLConnection c = get(SITE + "remo3000-watch.apk?v=" + newest);
+        long total = c.getContentLength(), got = 0; int last = -1;
+        android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+        android.content.pm.PackageInstaller.SessionParams sp = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        sp.setAppPackageName(getPackageName());
+        int id = pi.createSession(sp);
+        android.content.pm.PackageInstaller.Session session = pi.openSession(id);
+        try {
+            java.io.InputStream in = c.getInputStream(); java.io.OutputStream out = session.openWrite("kit", 0, total > 0 ? total : -1);
+            byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n); got += n;
+                int pct = total > 0 ? (int) (got * 100 / total) : 0; if (pct != last) { last = pct; say("loading", pct, null); }
+            }
+            session.fsync(out); out.close(); in.close();
+            Intent back = new Intent(this, MainActivity.class).setAction("kit.INSTALL");
+            int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0);       // mutable, where that must be said
+            session.commit(android.app.PendingIntent.getActivity(this, 9, back, flags).getIntentSender());
+            say("ready", 100, null);
+        } catch (Exception e) { session.abandon(); throw e; }
+    }
+    /** The watch's answer to an install: it wants a tap from the person, or it is done, or it failed. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i == null || !"kit.INSTALL".equals(i.getAction())) return;
+        int status = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, android.content.pm.PackageInstaller.STATUS_FAILURE);
+        if (status == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) try { startActivity(confirm); } catch (Exception e) { say("failed", 0, "the watch would not open its installer"); }
+        } else if (status == android.content.pm.PackageInstaller.STATUS_SUCCESS) say("done", 100, null);
+        else say("failed", 0, i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE));
     }
     android.content.SharedPreferences prefs() { return getSharedPreferences("kit", MODE_PRIVATE); }
 

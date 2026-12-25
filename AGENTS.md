@@ -93,3 +93,7 @@ The quickest way to see and move the watch (or the simulator, when no watch is c
 | `reload` | load the kit's pages again on the watch, after you change them |
 
 A good loop: `look`, act, `look` again. `look` shows the kit's own screens; inside an app it shows only the app's frame, so have the app report with `Kit.log(...)` and read it with `log`. A connected watch loads `apps/` live from this computer, so an app edit shows on the next `open`; a change to the kit's own pages needs `reload`.
+
+## Update
+
+The **Update** sphere opens one banner, "Update REMO". In the watch app a tap asks the kit's site for `version.txt` (a build number), and if it is newer, downloads `remo3000-watch.apk` and hands it to the watch, which asks the person to tap Install. Nothing else is sent. To publish a build: put the APK and a `version.txt` holding its number (the first number in `android/VERSION`) side by side on the site.

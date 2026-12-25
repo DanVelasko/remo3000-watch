@@ -348,8 +348,19 @@ body.redlining .remo { display: none; } body.redlining .notice { z-index: 905; }
 .ball svg { width: 46%; height: 46%; stroke: #111; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .ball b { font-size: calc(var(--ball, 60px) * .36); font-weight: 600; color: #111; pointer-events: none; }
 .ball span { display: none; }
-.ball::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; background: #000; opacity: var(--dark, 0); pointer-events: none; }   /* darker towards the back, and never see-through */
-.ball.asked::before { top: 8%; right: 12%; box-shadow: 0 0 0 2px #000; }
+/* six ready-made shades, front to back: each sphere is solid, so nothing shows through and nothing is blended as it turns */
+.ball[data-s="1"] { background: radial-gradient(circle at 50% 50%, rgb(212,212,212) 18%, rgb(203,203,203) 26%, rgb(178,178,178) 40%, rgb(139,138,138) 58%, rgb(86,84,85) 79%, rgb(28,25,26) 100%); }
+.ball[data-s="2"] { background: radial-gradient(circle at 50% 50%, rgb(169,169,169) 18%, rgb(162,162,162) 26%, rgb(142,142,142) 40%, rgb(111,110,110) 58%, rgb(69,67,68) 79%, rgb(22,20,21) 100%); }
+.ball[data-s="3"] { background: radial-gradient(circle at 50% 50%, rgb(126,126,126) 18%, rgb(121,121,121) 26%, rgb(106,106,106) 40%, rgb(83,82,82) 58%, rgb(51,50,51) 79%, rgb(16,15,15) 100%); }
+.ball[data-s="4"] { background: radial-gradient(circle at 50% 50%, rgb(83,83,83) 18%, rgb(80,80,80) 26%, rgb(70,70,70) 40%, rgb(55,54,54) 58%, rgb(34,33,33) 79%, rgb(11,10,10) 100%); }
+.ball[data-s="5"] { background: radial-gradient(circle at 50% 50%, rgb(40,40,40) 18%, rgb(39,39,39) 26%, rgb(34,34,34) 40%, rgb(26,26,26) 58%, rgb(16,16,16) 79%, rgb(5,4,5) 100%); }
+.ball[data-s="4"] > *, .ball[data-s="5"] > * { display: none; }   /* too dark to read: the icon rests */
+.up-banner { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 18px; padding: 14px 16px; border: 0; border-radius: 26px; background: #fff; color: #000; text-align: left; font: inherit; }
+.up-banner img { width: 58px; height: 58px; border-radius: 50%; flex: none; background: #000; }
+.up-banner b { display: block; font-size: 19px; font-weight: 650; }
+.up-banner i { display: block; font-style: normal; font-size: 12.5px; color: #444; margin-top: 3px; }
+.up-banner:active { background: #dcdcdc; }
+.ball.asked::before { top: 8%; right: 12%; box-shadow: none; }
 .sphere-name { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); z-index: 200; padding: 5px 13px; border-radius: 999px; background: #000; color: #f3fbff; border: 1px solid rgba(255, 255, 255, .3);
   font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .sphere-name.on { opacity: 1; }
