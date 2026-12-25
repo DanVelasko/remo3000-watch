@@ -351,7 +351,48 @@ public class MainActivity extends Activity {
         ball = new AppBall(this, root);
         setContentView(root);
         web.requestFocus();
-        if (saved != null) web.restoreState(saved); else web.loadUrl(prefs().getString("link", START));
+        if (saved != null) web.restoreState(saved); else { web.loadUrl(prefs().getString("link", START)); intro(); }
+    }
+
+    /** The opening: REMO's clip plays over everything while the page loads underneath, then fades away. A tap skips it. */
+    void intro() {
+        final android.widget.FrameLayout over = new android.widget.FrameLayout(this);
+        over.setBackgroundColor(0xff000000); over.setClickable(true);
+        final android.view.TextureView tv = new android.view.TextureView(this);
+        over.addView(tv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        addContentView(over, new android.view.ViewGroup.LayoutParams(-1, -1));
+        final android.media.MediaPlayer[] mp = { null }; final boolean[] gone = { false };
+        final Runnable end = new Runnable() { @Override public void run() {
+            if (gone[0]) return; gone[0] = true;
+            over.animate().alpha(0f).setDuration(350).withEndAction(new Runnable() { @Override public void run() {
+                try { if (mp[0] != null) mp[0].release(); } catch (Exception e) { }
+                mp[0] = null; android.view.ViewParent par = over.getParent(); if (par instanceof android.view.ViewGroup) ((android.view.ViewGroup) par).removeView(over);
+            } });
+        } };
+        over.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) { end.run(); } });
+        over.postDelayed(end, 9000);                                       // whatever happens, the kit is never left behind it
+        tv.setSurfaceTextureListener(new android.view.TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture st, int w, int h) {
+                try {
+                    android.media.MediaPlayer m = mp[0] = new android.media.MediaPlayer();
+                    android.content.res.AssetFileDescriptor fd = getResources().openRawResourceFd(R.raw.intro);
+                    m.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength()); fd.close();
+                    m.setSurface(new android.view.Surface(st)); m.setVolume(0f, 0f);
+                    final int vw = w, vh = h;
+                    m.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() { @Override public void onPrepared(android.media.MediaPlayer q) {
+                        float a = q.getVideoHeight() == 0 ? 1f : (float) q.getVideoWidth() / q.getVideoHeight(), sx = Math.min(1f, a * vh / vw), sy = Math.min(1f, vw / a / vh);
+                        android.graphics.Matrix mx = new android.graphics.Matrix(); mx.setScale(sx, sy, vw / 2f, vh / 2f); tv.setTransform(mx);   // whole picture, its own shape
+                        q.start();
+                    } });
+                    m.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() { @Override public void onCompletion(android.media.MediaPlayer q) { end.run(); } });
+                    m.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() { @Override public boolean onError(android.media.MediaPlayer q, int x, int y) { end.run(); return true; } });
+                    m.prepareAsync();
+                } catch (Exception e) { end.run(); }
+            }
+            @Override public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture st, int w, int h) { }
+            @Override public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture st) { return true; }
+            @Override public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture st) { }
+        });
     }
 
     static WebResourceResponse missing() {
