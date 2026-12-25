@@ -74,3 +74,22 @@ Change `server.mjs` or the files in `public/` only if the person asks you to. Ap
 ## Text scan, the camera and the clipboard
 
 `apps/scan` opens the camera, reads the words in a picture on the device (Tesseract, in `apps/scan/vendor/`, about 11 MB) and copies the marked ones. In the watch app the kit's own pages may use the camera and microphone; `Kit.copy(text)` puts text on the watch's clipboard. A camera needs https, localhost or the watch app. Big libraries an app carries go in its `vendor/` folder (`build-web.mjs --no-vendor` leaves them out).
+
+## The command line: `node watch.mjs`
+
+The quickest way to see and move the watch (or the simulator, when no watch is connected). It needs the kit running (`node server.mjs`) and, to move or touch, **Let the computer drive** on.
+
+| Command | What it does |
+|---|---|
+| `status` | which watches are connected, and what the watch shows |
+| `look` | the screen as labelled boxes: label, left,top, width x height, and the window's size |
+| `apps` | every app: id, name, built / blank / removed |
+| `log [n]`, `follow` | the last n things that happened; new ones as they happen |
+| `go clock\|apps\|log`, `settings`, `setting <name>` | turn to a page, open the Settings app, open one setting |
+| `open <app>`, `note <app>` | open a built app, or its note |
+| `back`, `crown` | close what is open or go a page back; press the side button |
+| `tap <label>` or `tap <x> <y>` | tap a box `look` lists (the start of its label is enough), or a point from 0 to 1 |
+| `type <text>`, `spin <dx> <dy>`, `wireframe on\|off` | type into the open field, turn the sphere, draw the boxes on the watch |
+| `reload` | load the kit's pages again on the watch, after you change them |
+
+A good loop: `look`, act, `look` again. `look` shows the kit's own screens; inside an app it shows only the app's frame, so have the app report with `Kit.log(...)` and read it with `log`. A connected watch loads `apps/` live from this computer, so an app edit shows on the next `open`; a change to the kit's own pages needs `reload`.

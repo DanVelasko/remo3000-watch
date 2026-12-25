@@ -201,7 +201,7 @@ async function handle(req, res) {
       if (!drivers.length) return send(res, 409, { ok: false, why: [...clients].some(x => x.role === 'watch') ? 'the watch has "Let the computer drive" off' : 'no watch is connected' })
       const answer = new Promise(ok => { pending.set(id, ok); setTimeout(() => { if (pending.delete(id)) ok({ ok: false, why: 'no answer from the watch in 5 s' }) }, 5000) })
       drivers.forEach(x => sendTo(x, { type: 'drive', id, cmd }))
-      await log({ kind: 'drive', what: cmd.do, from: 'computer', cmd })
+      if (cmd.do !== 'look') await log({ kind: 'drive', what: cmd.do, from: 'computer', cmd })
       return send(res, 200, await answer)
     }
     if (p === '/api/drive/done' && req.method === 'POST') {

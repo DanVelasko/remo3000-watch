@@ -128,6 +128,7 @@ The styles are in `public/kit.css`. Change the colours at the top of the file.
 | `server.mjs` | the local server and its API (no dependencies) |
 | `public/` | the watch interface and the simulator (`index.html`, `kit.css`, `kit.js`), REMO's tools (`tools.js`), `app.js` (a small helper for apps), `web.js` (stands in for the server on a hosted copy), `privacy.html` |
 | `build-web.mjs` | makes the hosted page in `dist/` |
+| `watch.mjs` | a command line for the watch: `node watch.mjs help` |
 | `apps/` | the starter apps and the ones your agent builds, one folder each |
 | `data/` | made on first start: your notes (`apps.json`), voice notes (`audio/`), the log (`log.jsonl`), the wireframe (`layout.json`), the clock's orbs (`home.json`), what each app saved (`store/`) |
 | `WATCH.md` | the watch: hardware, software, cellular, data use, limits |

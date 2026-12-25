@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.9'
+  var VERSION = '1.10'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -667,10 +667,12 @@
         if (!f) { ok = false; why = 'no text field open' } else { f.value += String(c.text || ''); f.dispatchEvent(new Event('input', { bubbles: true })) }
       } else if (c.do === 'spin') { rotY += (+c.dx || 0) * Math.PI; rotX -= (+c.dy || 0) * Math.PI; vy = 0.0012; vx = 0; draw(); kick() }
       else if (c.do === 'wireframe') wire(c.on)
+      else if (c.do === 'look') { /* the answer carries the screen, below */ }
+      else if (c.do === 'reload') setTimeout(function () { location.reload() }, 400)
       else { ok = false; why = 'unknown command: ' + c.do }
     } catch (e) { ok = false; why = String(e && e.message || e) }
     driveCount++; lastDrive = c.do + (why && ok ? ' · ' + why : ''); refreshSheet()
-    setTimeout(function () { api('POST', 'api/drive/done', { id: id, ok: ok, why: why, state: stateNow() }).catch(function () { }); stateSoon() }, 60)
+    setTimeout(function () { api('POST', 'api/drive/done', { id: id, ok: ok, why: why, state: stateNow(), layout: c.do === 'look' ? layoutNow() : undefined }).catch(function () { }); stateSoon() }, 60)
   }
 
   /* drive, the computer's side: clicks and drags on the simulated watch happen on the real one */
@@ -706,7 +708,7 @@
       var hidden = false, p = el; while (p && p !== watch) { if (getComputedStyle(p).display === 'none') { hidden = true; break } p = p.parentElement }
       if (!hidden) out.push({ label: el.getAttribute('data-wf'), x: Math.round(r.left - w.left), y: Math.round(r.top - w.top), w: Math.round(r.width), h: Math.round(r.height) })
     }
-    return { t: Date.now(), from: ROLE === 'watch' ? 'watch' : 'simulator', screen: $('appview').classList.contains('on') ? 'app' : cur.kind ? cur.kind + ':' + cur.name : PAGES[page], size: [Math.round(w.width), Math.round(w.height)], elements: out }
+    return { t: Date.now(), from: ROLE === 'watch' ? 'watch' : 'simulator', screen: $('appview').classList.contains('on') ? 'app' : cur.kind ? cur.kind + ':' + cur.name : PAGES[page], size: [Math.round(w.width), Math.round(w.height)], win: [innerWidth, innerHeight], elements: out }
   }
   function sendLayout() {
     var l = layoutNow()
