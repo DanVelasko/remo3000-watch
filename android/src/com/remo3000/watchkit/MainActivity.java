@@ -42,6 +42,10 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void scan() {
             runOnUiThread(new Runnable() { @Override public void run() { startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), 7); } });
         }
+        /** The camera, for an app: the picture comes back to the page as a "watchphoto" event holding a JPEG data address. */
+        @android.webkit.JavascriptInterface public void photo() {
+            runOnUiThread(new Runnable() { @Override public void run() { startActivityForResult(new Intent(MainActivity.this, ScanActivity.class).putExtra("photo", true), 8); } });
+        }
         /** The same as a scan, with the address typed instead: it is still shown and asked about before anything loads. */
         @android.webkit.JavascriptInterface public void connect(final String address) {
             runOnUiThread(new Runnable() { @Override public void run() { ask(address); } });
@@ -60,6 +64,19 @@ public class MainActivity extends Activity {
     android.content.SharedPreferences prefs() { return getSharedPreferences("kit", MODE_PRIVATE); }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == 8) {
+            String url = "";
+            try {
+                if (result == RESULT_OK && data != null) {
+                    java.io.File f = new java.io.File(data.getStringExtra("photo"));
+                    byte[] all = new byte[(int) f.length()]; java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    int at = 0, n; while (at < all.length && (n = in.read(all, at, all.length - at)) > 0) at += n; in.close(); f.delete();
+                    url = "data:image/jpeg;base64," + android.util.Base64.encodeToString(all, android.util.Base64.NO_WRAP);
+                }
+            } catch (Exception e) { }
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('watchphoto',{detail:'" + url + "'}))", null);
+            return;
+        }
         if (code != 7 || result != RESULT_OK || data == null) return;
         ask(data.getStringExtra("text"));
     }

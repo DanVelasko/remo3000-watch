@@ -42,12 +42,16 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
     Handler bg;
     volatile boolean done;
     TextView hint;
+    boolean photo;                 // taking a picture for an app (Text scan), not reading a code
+    volatile boolean want;
+    int deg;
     int frames;
     long focusedAt;
     final Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        photo = getIntent().getBooleanExtra("photo", false);
         hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
         hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
         FrameLayout root = new FrameLayout(this);
@@ -57,7 +61,7 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         view.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { next(); } });
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         hint = new TextView(this);
-        hint.setText("Point at the code on your computer\nTap to change camera");
+        hint.setText(photo ? "Point at the text" : "Point at the code on your computer\nTap to change camera");
         hint.setTextColor(0xffffffff); hint.setTextSize(13); hint.setGravity(Gravity.CENTER);
         hint.setShadowLayer(6, 0, 0, 0xff000000);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
@@ -76,6 +80,16 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         tp.topMargin = 40;
         root.addView(turn, tp);
+        if (photo) {                                                   // the shutter: a white ring at the bottom
+            View snap = new View(this);
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL); ring.setColor(0x55ffffff); ring.setStroke(8, 0xffffffff);
+            snap.setBackground(ring);
+            snap.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { want = true; hint.setText("Hold still"); } });
+            FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(124, 124, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            sp.bottomMargin = 28; root.addView(snap, sp);
+            lp.bottomMargin = 0; lp.gravity = Gravity.CENTER; hint.setLayoutParams(lp);
+        }
         setContentView(root);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] { Manifest.permission.CAMERA }, 1);
     }
@@ -99,6 +113,7 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         int screen = getWindowManager().getDefaultDisplay().getRotation() * 90;
         int deg = info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT ? (360 - (info.orientation + screen) % 360) % 360 : (info.orientation - screen + 360) % 360;
         deg = (deg + 90 * getSharedPreferences("kit", MODE_PRIVATE).getInt("turn" + camId, 0)) % 360;
+        this.deg = deg;
         cam.setDisplayOrientation(deg);
         float vw = view.getWidth(), vh = view.getHeight();
         if (vw <= 0 || vh <= 0 || w <= 0 || h <= 0) return;
@@ -144,6 +159,29 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
     @Override public void onPreviewFrame(final byte[] data, final Camera c) {
         final Handler worker = bg; final int fw = w, fh = h;
         if (done || worker == null || data == null || data.length < fw * fh) return;
+        if (photo) {
+            if (!want) { try { c.addCallbackBuffer(data); } catch (Exception e) { } return; }
+            done = true; final int turn = deg;
+            worker.post(new Runnable() { @Override public void run() {
+                String path = null;
+                try {                                                           // the frame, as a JPEG, turned the way it was shown
+                    java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
+                    new android.graphics.YuvImage(data, android.graphics.ImageFormat.NV21, fw, fh, null).compressToJpeg(new android.graphics.Rect(0, 0, fw, fh), 92, raw);
+                    android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(raw.toByteArray(), 0, raw.size());
+                    if (turn != 0) { android.graphics.Matrix m = new android.graphics.Matrix(); m.postRotate(turn); b = android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true); }
+                    java.io.File f = new java.io.File(getCacheDir(), "shot.jpg");
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                    b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out); out.close();
+                    path = f.getPath();
+                } catch (Throwable e) { }
+                final String got = path;
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (got != null) setResult(RESULT_OK, new Intent().putExtra("photo", got));
+                    finish();
+                } });
+            } });
+            return;
+        }
         worker.post(new Runnable() { @Override public void run() {
             final String found = read(data, fw, fh, hints);
             runOnUiThread(new Runnable() { @Override public void run() {

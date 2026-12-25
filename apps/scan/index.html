@@ -39,14 +39,34 @@ var $ = function (id) { return document.getElementById(id) }
 var cam = $('cam'), pic = $('pic'), marks = $('marks'), say = $('say')
 var stream = null, facing = 'environment', words = [], picked = {}, scale = 1, offX = 0, offY = 0, worker = null, busy = false
 
-function tell(t) { say.textContent = t }
+var told = ''
+function tell(t) { say.textContent = t; if (t !== told && !/^Reading… \d/.test(t)) { told = t; Kit.log('says', { text: t, secure: !!window.isSecureContext, video: cam.videoWidth + 'x' + cam.videoHeight }) } }
 
 /* ---- the camera ---- */
+/* In the watch app the watch's own camera screen takes the picture (it works on any connection and is always upright);
+   in a browser the page's camera does. */
+var APP = null; try { APP = window.WatchKitApp || (parent !== window && parent.WatchKitApp) || null } catch (e) { }
+var NATIVE = !!(APP && APP.photo), TOP = NATIVE && parent !== window ? parent : window
+function nativeShot() { tell('Opening the camera…'); try { APP.photo() } catch (e) { tell('The camera could not open') } }
+TOP.addEventListener('watchphoto', onPhoto)
+addEventListener('pagehide', function () { TOP.removeEventListener('watchphoto', onPhoto) })
+function onPhoto(e) {
+  if (!e.detail) { show(false); return tell('No picture taken. Press the button to try again') }
+  var im = new Image()
+  im.onload = function () {
+    var k = Math.min(1, MAX / Math.max(im.width, im.height)), c = document.createElement('canvas')
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
+    Kit.log('picture', { size: im.width + 'x' + im.height }); read(c)
+  }
+  im.onerror = function () { tell('The picture could not be opened') }
+  im.src = e.detail
+}
 function startCam() {
   stopCam()
+  if (NATIVE) return nativeShot()
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return tell('This page can\u2019t use a camera here (it needs https, localhost or the watch app)')
   navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } } }).then(function (s) {
-    stream = s; cam.srcObject = s; tell('Point at the text, then press the button')
+    stream = s; cam.srcObject = s; cam.onloadedmetadata = function () { told = ''; tell('Point at the text, then press the button') }
     navigator.mediaDevices.enumerateDevices().then(function (d) { if (d.filter(function (x) { return x.kind === 'videoinput' }).length > 1) $('flip').style.display = 'block' }).catch(function () { })
   }).catch(function (e) { tell(e && e.name === 'NotAllowedError' ? 'The camera was not allowed' : 'No camera could be opened') })
 }
@@ -56,6 +76,7 @@ $('flip').onclick = function () { facing = facing === 'environment' ? 'user' : '
 /* ---- the picture, and reading it ---- */
 function show(shot) { $('shot').style.display = shot ? 'block' : 'none'; cam.style.display = shot ? 'none' : ''; $('barCam').style.display = shot ? 'none' : ''; $('barShot').style.display = shot ? '' : 'none'; if (shot) $('flip').style.display = 'none' }
 $('snap').onclick = function () {
+  if (NATIVE) return nativeShot()
   if (!stream || !cam.videoWidth) return
   var k = Math.min(1, MAX / Math.max(cam.videoWidth, cam.videoHeight)), c = document.createElement('canvas')
   c.width = Math.round(cam.videoWidth * k); c.height = Math.round(cam.videoHeight * k)
