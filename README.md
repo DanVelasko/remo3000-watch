@@ -47,7 +47,8 @@ Ten small apps come built, each a single short page in `apps/<name>/index.html`.
 
 | App | What it shows you |
 |---|---|
-| **Voice to text** | Speech recognition: speak, see the words, keep them |
+| **Voice to text** | Tap the mic and talk; it keeps listening until you stop it. Copy, send or throw away the text; the gear sets the text size |
+| **REMO** | The little REMO lives here: tap him, pick him up, throw him, drop him |
 | **Notes** | A list, a text field, saving |
 | **Timer**, **Stopwatch** | Time, the main button, vibration |
 | **Calculator** | A grid of keys inside the screen's curve |

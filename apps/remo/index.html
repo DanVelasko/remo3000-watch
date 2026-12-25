@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>REMO</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; touch-action: none; }
+  body.app { background: #000; }
+  /* his words, sized for a watch */
+  .budsay { max-width: 62vw !important; padding: 8px 11px 9px !important; border-color: #fff !important; border-radius: 14px !important; background: #111 !important; color: #fff !important; font: 600 14px/1.25 -apple-system, "Segoe UI", Roboto, sans-serif !important; }
+  .budsay::after { background: #111 !important; border-color: #fff !important; }
+  .budsay form { display: none !important; }
+  .floor { position: fixed; left: 14%; right: 14%; bottom: 13%; height: 2px; border-radius: 2px; background: #2a2e35; }
+</style>
+</head>
+<body class="app">
+<!-- REMO: the little one from the computer, living in the watch. Tap him and he answers; hold and drag to pick him up;
+     let go while moving to throw him; he bounces off the sides and lands on the floor line. Tap empty space and he
+     throws an orb there. All of him is buddy.js (remoBuddy) with his two picture sheets; this page only gives him a
+     floor and a size. SIZE is his height as a part of the screen. -->
+<div class="floor"></div>
+<script src="buddy.js"></script>
+<script>
+var SIZE = 0.42
+remoBuddy({ app: true, src: 'buddy.webp', src2: 'buddy2.webp', size: Math.round(innerHeight * SIZE), floor: function () { return innerHeight * 0.13 } })
+Kit.log('remo', { size: Math.round(innerHeight * SIZE) })
+</script>
+</body>
+</html>
