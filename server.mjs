@@ -193,12 +193,12 @@ async function handle(req, res) {
     }
     if (p === '/api/state' && req.method === 'GET') return send(res, 200, lastState)
     if (p === '/api/watches' && req.method === 'GET') return send(res, 200, watchList())
-    /* drive: {do: tap|go|open|back|type|spin|wireframe, …}; goes to every watch that has "Let the computer drive" on,
+    /* drive: {do: tap|go|open|back|type|spin|wireframe, …}; goes to every watch that has "Let your Mac drive" on,
        and waits up to 5 s for the first one's answer */
     if (p === '/api/drive' && req.method === 'POST') {
       const cmd = JSON.parse((await body(req, 65536)).toString() || '{}'), id = Math.random().toString(36).slice(2)
       const drivers = [...clients].filter(x => x.role === 'watch' && x.drive)
-      if (!drivers.length) return send(res, 409, { ok: false, why: [...clients].some(x => x.role === 'watch') ? 'the watch has "Let the computer drive" off' : 'no watch is connected' })
+      if (!drivers.length) return send(res, 409, { ok: false, why: [...clients].some(x => x.role === 'watch') ? 'the watch has "Let your Mac drive" off' : 'no watch is connected' })
       const answer = new Promise(ok => { pending.set(id, ok); setTimeout(() => { if (pending.delete(id)) ok({ ok: false, why: 'no answer from the watch in 5 s' }) }, 5000) })
       drivers.forEach(x => sendTo(x, { type: 'drive', id, cmd }))
       if (cmd.do !== 'look') await log({ kind: 'drive', what: cmd.do, from: 'computer', cmd })

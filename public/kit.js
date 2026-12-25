@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.19'
+  var VERSION = '1.20'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -45,6 +45,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     store: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
     eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    scan: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M4 12h16"/>',
     gauge: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l3.5-4"/>'
   }
   function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + I[n] + '</svg>' }
@@ -365,7 +366,7 @@
     api('PUT', 'api/apps/' + a.id, { name: name, note: text }).then(function () {
       log('app', 'asked', { app: a.id, name: name, text: text })                              // the agent's cue: an app to build
       if (INSIDE && APP && APP.wish) try { APP.wish(JSON.stringify({ name: name, text: text, at: Date.now() })) } catch (e) { }   // not connected: kept on the watch until it is
-      toast(INSIDE ? 'Saved. It is sent when you connect' : 'Sent to your computer'); loadApps()
+      toast(INSIDE ? 'Saved. It is sent when you connect' : LIVE ? 'Saved' : 'Sent to your computer'); loadApps()
     })
   }
   /* asked for while away from the computer: handed over the moment the watch connects to it */
@@ -498,14 +499,19 @@
 
   /* ---------- 3. settings: the base every program on this watch needs ---------- */
   var SET = [
-    ['internet', 'Internet', 'wifi'], ['mirror', 'Mirror to the computer', 'cast'], ['drive', 'Let the computer drive', 'hand'],
+    ['link', 'Connect to a computer', 'cast'], ['internet', 'Internet', 'wifi'],
     ['mic', 'Microphone', 'mic'], ['display', 'Display & touch', 'touch'], ['device', 'Device', 'chip'], ['data', 'Data use', 'data'],
     ['storage', 'Storage', 'box'], ['play', 'Google Play', 'store'], ['dev', 'For developers', 'code'], ['about', 'About', 'info']
   ]
+  /* mirror and drive live inside Connect to a computer; each also has a page of its own, for the drive command "setting" */
+  var MORE = [['mirror', 'Mirror to your Mac', 'cast'], ['drive', 'Let your Mac drive', 'hand']]
+  function setNamed(name) { return SET.concat(MORE).filter(function (x) { return x[0] === name })[0] }
   /* Inside the REMO3000 Watch app (android/), the page can ask the watch to scan the code the kit shows on a computer */
   var APP = window.WatchKitApp || null, INSIDE = location.hostname === 'watchkit.invalid'
   setTimeout(wishesIn, 1500)
-  if (APP) SET.splice(1, 0, ['link', 'Connect to a computer', 'open'])
+  /* Is this screen linked to a computer? On remo3000.com once its code was scanned; from a kit on a computer, always. */
+  var LIVE = window.WK_WEB && window.WKLive || null
+  function linked() { return !INSIDE && (LIVE ? !!(LIVE.me.name || LIVE.me.paired) : !window.WK_WEB) }
   function conn() { var c = navigator.connection || {}; return c.type && c.type !== 'unknown' ? (c.type === 'wifi' ? 'Wi-Fi' : c.type === 'cellular' ? 'Cellular' : c.type[0].toUpperCase() + c.type.slice(1)) : (c.effectiveType ? c.effectiveType.toUpperCase() : 'Unknown') }
   function uaInfo() {
     var ua = navigator.userAgent, ch = ua.match(/Chrome\/(\d+)/), an = ua.match(/Android ([\d.]+)/)
@@ -513,7 +519,7 @@
   }
   function totalUsed() { var n = 0; for (var k in used) n += used[k]; return n }
   function sub(k) {
-    if (k === 'link') return INSIDE ? 'Scan the code the kit shows' : 'Connected to ' + location.host
+    if (k === 'link') return !linked() ? 'Scan the code on remo3000.com' : LIVE && LIVE.me.name ? 'Connected as ' + LIVE.me.name : 'Connected'
     if (k === 'internet') return (navigator.onLine ? 'Online' : 'Offline') + ' · ' + conn()
     if (k === 'mirror') return !store.get('mirror', false) ? 'Off' : mirrorPaused() ? 'Paused on cellular' : 'On'
     if (k === 'drive') return store.get('drive', false) ? 'On · ' + driveCount + ' done' : 'Off'
@@ -552,11 +558,11 @@
     upTell(d.state === 'allow' ? 'Turn on \u201cAllow from this source\u201d, go back, and tap again' : d.state === 'current' ? 'You have the newest version' : d.state === 'loading' ? 'Downloading… ' + (d.pct || 0) + '%' : d.state === 'ready' ? 'Tap Install when the watch asks' : d.state === 'done' ? 'Updated' : 'Could not update: ' + (d.why || 'try again'))
     if (d.state !== 'loading') log('update', d.state, d.why ? { why: d.why } : null)
   })
-  function openSetting(name) { var s = SET.filter(function (x) { return x[0] === name })[0]; if (!s) return; log('setting', 'open', { setting: name }); renderSetting(name, true) }
+  function openSetting(name) { var s = setNamed(name); if (!s) return; log('setting', 'open', { setting: name }); renderSetting(name, true) }
   function refreshSheet() { if (cur.kind === 'setting') renderSetting(cur.name, false) }
   var net = { rtt: null, mbps: null, busy: false, confirm: false }, clearArm = false
   function renderSetting(name, fresh) {
-    var keep = fresh ? 0 : $('sheetScroll').scrollTop, html = '', edge = null, s = SET.filter(function (x) { return x[0] === name })[0]
+    var keep = fresh ? 0 : $('sheetScroll').scrollTop, html = '', edge = null, s = setNamed(name)
     var head = '<div class="title">' + esc(s[1]) + '</div>'
     if (name === 'internet') {
       var on = navigator.onLine
@@ -567,12 +573,12 @@
       edge = { text: net.busy ? 'Testing…' : net.confirm ? 'Use 256 KB?' : 'Test', icon: 'gauge', go: testNet }
     } else if (name === 'mirror') {
       var m = store.get('mirror', false)
-      html = head + swRow('swMirror', 'Mirror', 'Show this screen on the computer', m) + swRow('swMirrorCell', 'Also on cellular', 'About 1 KB per change', store.get('mirrorCell', false)) +
+      html = head + swRow('swMirror', 'Mirror', 'Show this screen on your Mac', m) + swRow('swMirrorCell', 'Also on cellular', 'About 1 KB per change', store.get('mirrorCell', false)) +
         info('Status', !m ? 'Off' : mirrorPaused() ? 'Paused (cellular)' : live ? 'Sending' : 'Connecting…') + info('Sent this session', kb(used.mirror)) +
         para('Sends what the screen shows (the page, the open app, the sphere\u2019s turn) and never pictures. The computer draws it itself.')
     } else if (name === 'drive') {
       var dv = store.get('drive', false)
-      html = head + swRow('swDrive2', 'Let the computer drive', 'Taps, pages, typing', dv) + info('Status', !dv ? 'Off' : live ? 'Waiting for commands' : 'Connecting…') + info('Done this session', String(driveCount)) + info('Last', lastDrive || '—') +
+      html = head + swRow('swDrive2', 'Let your Mac drive', 'Taps, pages, typing', dv) + info('Status', !dv ? 'Off' : live ? 'Waiting for commands' : 'Connecting…') + info('Done this session', String(driveCount)) + info('Last', lastDrive || '—') +
         para('A computer that can reach the kit can tap, swipe, open apps and type here (POST /api/drive). Turn it on only on a network you trust.')
     } else if (name === 'mic') {
       html = head + '<div class="big" id="micLevel">' + (micTest ? 'Listening' : '—') + '</div><div class="meter"><i id="micBar"></i></div>' +
@@ -615,25 +621,35 @@
         info('Apps', 'GET /api/apps') + info('Log', 'GET /api/log') + info('Wireframe', 'GET /api/layout') + info('Screen state', 'GET /api/state') + info('Drive', 'POST /api/drive') + info('Live', 'GET /api/events') +
         para('Point your coding agent at this folder and say: Read AGENTS.md, then build the apps the notes ask for.')
     } else if (name === 'link') {
-      html = head + info('Showing now', INSIDE ? 'The kit inside this watch' : location.host, 'value:showing now') +
-        (INSIDE ? '' : row('box', 'Use the kit inside the watch', 'Leave the computer\u2019s kit', 'id="linkOff" data-wf="button:disconnect"')) +
-        '<input class="note-name" id="linkAddr" placeholder="or type the address" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" data-wf="field:address" style="font-size:15px;font-weight:500;margin:10px 0 4px">' +
-        (APP.connect ? row('open', 'Connect to that address', 'If the camera can\u2019t read the code', 'id="linkGo" data-wf="button:connect to address"') : '') +
-        para('On your computer, start the kit and choose <b>Connect a watch</b>. It shows a code. Scan it here and this watch shows that kit: the computer can then mirror and drive it, and apps you change there appear here. Same Wi-Fi for both.')
-      edge = { text: 'Scan', icon: 'open', go: function () { try { APP.scan() } catch (e) { toast('The camera is not available') } } }
+      /* Scan first, at the top; what a connection makes possible comes under it, and works once there is one */
+      var on2 = linked(), who = LIVE && LIVE.me.name, off = on2 ? '' : ' off'
+      html = head + '<button class="scan-go" id="linkScan" data-wf="button:scan">' + svg('scan') + (on2 ? 'Scan again' : 'Scan') + '</button>' +
+        para(on2 ? (who ? '<b class="ok">Connected as ' + esc(who) + '</b>' : LIVE ? '<b class="ok">Connected</b><br>Now create your username and password on the computer. This watch is logged in with it too.' : '<b class="ok">Connected to ' + esc(location.host) + '</b>')
+          : 'On your computer, go to <b>remo3000.com</b> and scan the QR code on the <b>REMO Watch</b> page.') +
+        '<div class="needs' + off + '">' + swRow('swMirror', 'Mirror to your Mac', on2 ? (mirrorPaused() && store.get('mirror', false) ? 'Paused on cellular' : 'Shows this screen there') : 'After you scan', on2 && store.get('mirror', false)) +
+        swRow('swDrive2', 'Let your Mac drive', on2 ? 'Taps, pages, typing' : 'After you scan', on2 && store.get('drive', false)) +
+        (on2 && store.get('mirror', false) ? swRow('swMirrorCell', 'Mirror on cellular too', 'About 1 KB per change', store.get('mirrorCell', false)) : '') + '</div>' +
+        (on2 && (APP || who) ? row('box', 'Disconnect', who ? 'Log this watch out' : 'Back to the kit inside the watch', 'id="linkOff" data-wf="button:disconnect"') : '') +
+        (APP && APP.connect ? '<input class="note-name" id="linkAddr" placeholder="or type an address" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" data-wf="field:address" style="font-size:15px;font-weight:500;margin:14px 0 4px">' +
+          row('open', 'Connect to that address', 'If the camera can\u2019t read the code', 'id="linkGo" data-wf="button:connect to address"') : '')
     } else if (name === 'about') {
       html = head + '<div class="big" style="font-size:30px;font-weight:600">Watch Kit</div><div class="sub">version ' + VERSION + '</div>' +
         para('A blank slate for the 4G watch: say what each app should be, and let your agent build it.') +
         info('Made for', '480 × 480 · Android 8.1') + info('Browser', 'Chrome 101') + info('Hardware notes', 'WATCH.md')
     }
     openSheet('setting', name, html, edge); $('sheetScroll').scrollTop = keep
-    if ($('swMirror')) $('swMirror').onclick = function () { setMirror(!store.get('mirror', false)) }
+    if ($('swMirror')) $('swMirror').onclick = function () { if (!linked()) return toast('Scan the code first'); setMirror(!store.get('mirror', false)) }
     if ($('swMirrorCell')) $('swMirrorCell').onclick = function () { store.set('mirrorCell', !store.get('mirrorCell', false)); refreshSheet(); stateSoon() }
-    if ($('swDrive2')) $('swDrive2').onclick = function () { setDrive(!store.get('drive', false)) }
+    if ($('swDrive2')) $('swDrive2').onclick = function () { if (!linked()) return toast('Scan the code first'); setDrive(!store.get('drive', false)) }
     if ($('swWire')) $('swWire').onclick = function () { wire(); refreshSheet() }
     if ($('pad')) touchPad($('pad'))
     if ($('linkGo')) $('linkGo').onclick = function () { var v = $('linkAddr').value.trim(); if (!v) return toast('Type the address the kit shows'); if (!/^https?:\/\//i.test(v)) v = 'http://' + v; try { APP.connect(v) } catch (e) { toast('Could not connect') } }
-    if ($('linkOff')) $('linkOff').onclick = function () { try { APP.disconnect() } catch (e) { } }
+    if ($('linkScan')) $('linkScan').onclick = function () { if (!APP) return toast('Scan with the watch itself'); try { APP.scan() } catch (e) { toast('The camera is not available') } }
+    if ($('linkOff')) $('linkOff').onclick = function () {
+      setMirror(false); setDrive(false)
+      var out = LIVE && LIVE.me.linked ? (window.WKSync ? window.WKSync.leave() : LIVE.logout()) : Promise.resolve(true)
+      out.then(function (ok) { if (ok !== false && APP) try { APP.disconnect() } catch (e) { } }, function (e) { toast(e.message) })
+    }
     if ($('playOpen')) { $('playOpen').onclick = function () { playGo('') }; $('playMine').onclick = function () { playGo(null) }; $('playQ').onkeydown = function (e) { if (e.key === 'Enter') playGo($('playQ').value.trim()) } }
   }
 
@@ -722,6 +738,11 @@
       if (m.type === 'hello' && m.state) lastState = m.state
       if (m.type === 'state') { lastState = m.state; if (ROLE !== 'watch' && store.get('follow', false)) follow(m.state) }
       if (m.type === 'log') { events.push(m.event); if (events.length > 300) events.shift(); logSoon(); if (/^(app|note|voice)$/.test(m.event.kind) && m.event.from !== (ROLE === 'watch' ? 'watch' : 'simulator')) loadApps() }
+      if (m.type === 'apps') loadApps().then(function () { ballShow() })                       // the account's news, from another screen
+      if (m.type === 'linked') { refreshSheet(); if (cur.kind === 'settings') renderSettings() }
+      if (m.type === 'say') toast(m.text)
+      if (m.type === 'claimed' && ROLE !== 'watch') { store.set('follow', true); if ($('swFollow')) $('swFollow').classList.add('on') }
+      if (m.type === 'scanned') { if (m.ok) toast('Connected'); else toast(m.why); if (ROLE === 'watch') { renderSettings(); openSetting('link') } }
       if (m.type === 'log-cleared') { events = []; logSoon() }
       if (m.type === 'home') { home = { slots: m.slots }; if (orbsOn) orbsBuild() }
       if (m.type === 'drive' && ROLE === 'watch') doDrive(m.id, m.cmd)
@@ -858,7 +879,7 @@
     } })
     function swInit(id, key, after) { var b = $(id); b.classList.toggle('on', store.get(key, false)); b.onclick = function () { var v = !store.get(key, false); store.set(key, v); b.classList.toggle('on', v); if (after) after(v) } }
     swInit('swFollow', 'follow', function (v) { if (v && lastState) follow(lastState); if (v && !watches.length) toast('No watch connected yet') })
-    swInit('swDrive', 'driveReal', function (v) { if (v && !watches.some(function (w) { return w.drive })) toast('Turn on "Let the computer drive" on the watch') })
+    swInit('swDrive', 'driveReal', function (v) { if (v && !watches.some(function (w) { return w.drive })) toast('On the watch, turn on "Let your Mac drive"') })
     /* the agent briefing: AGENTS.md and WATCH.md as one page (GET /api/briefing), shown in place of the tabs */
     var briefText = ''
     function inline(t) { return esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') }

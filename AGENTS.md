@@ -38,12 +38,12 @@ You are building apps for a 480 × 480 watch. The person has said what each app 
 
 - `GET /api/layout` returns the wireframe: the current screen's name, its size, and every labelled part as `{label, x, y, w, h}` in watch pixels.
 - `GET /api/log?after=<t>` returns what has happened since time `t` (milliseconds): taps, notes opened and saved, recordings, apps opened. Use it to see what the person did in the simulator.
-- `GET /api/state` returns what the real watch shows (its page, open note or setting, open app), when it has **Mirror to the computer** on. `GET /api/watches` says which watches are connected and whether they allow driving.
+- `GET /api/state` returns what the real watch shows (its page, open note or setting, open app), when it has **Mirror to your Mac** on. `GET /api/watches` says which watches are connected and whether they allow driving.
 - `GET /api/events` is all of it live (Server-Sent Events: `state`, `log`, `watches`).
 
 ## Drive the watch
 
-When the watch has **Settings › Let the computer drive** on, `POST /api/drive` with one command. The answer comes back once the watch has done it: `{ok, why, state}`.
+When the watch has **Settings › Connect to a computer › Let your Mac drive** on, `POST /api/drive` with one command. The answer comes back once the watch has done it: `{ok, why, state}`.
 
 | Command | Does |
 |---|---|
@@ -79,7 +79,7 @@ Change `server.mjs` or the files in `public/` only if the person asks you to. Ap
 
 ## The command line: `node watch.mjs`
 
-The quickest way to see and move the watch (or the simulator, when no watch is connected). It needs the kit running (`node server.mjs`) and, to move or touch, **Let the computer drive** on.
+The quickest way to see and move the watch (or the simulator, when no watch is connected). It needs the kit running (`node server.mjs`) and, to move or touch, **Let your Mac drive** on.
 
 | Command | What it does |
 |---|---|

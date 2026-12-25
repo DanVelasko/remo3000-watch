@@ -11,7 +11,7 @@
     Clock     a plain white analogue face; tap it and twelve orbs open round the edge, each a place for an app
     Apps      white balls on a sphere; tap one to say what that app should be (typed or spoken)
     Log       everything that happened, newest first
-    Settings  the base every program needs: Internet, Mirror to the computer, Let the computer drive, Microphone,
+    Settings  the base every program needs: Internet, Connect to a computer (scan, mirror, drive), Microphone,
               Display & touch, Device, Data use, Storage, Google Play, For developers, About
   On a computer the watch sits on a stage with a panel beside it (Live · Log · Wireframe · API). On the watch itself
   (or with ?watch=1) it fills the screen.
@@ -67,7 +67,7 @@
   <div class="tabs" id="tabs"><button data-p="live" class="on">Live</button><button data-p="log">Log</button><button data-p="wire">Wireframe</button></div>
   <div class="pane on" id="pane-live">
     <div class="status" id="watchStatus"><span class="dot"></span>No watch connected</div>
-    <p class="quiet">Open this kit on the watch, then turn on <b>Mirror</b> and <b>Let the computer drive</b> in its Settings.</p>
+    <p class="quiet">Connect a watch, then on it, in <b>Settings › Connect to a computer</b>, turn on <b>Mirror to your Mac</b> and <b>Let your Mac drive</b>.</p>
     <div class="group">
       <div class="switchrow"><div><b>Follow the watch</b><small>This screen shows what the watch shows</small></div><button class="sw" id="swFollow"></button></div>
       <div class="switchrow"><div><b>Drive the watch</b><small>Your clicks and drags here happen on the watch</small></div><button class="sw" id="swDrive"></button></div>
@@ -98,8 +98,10 @@
   <button class="remo-btn" id="remoBtn" aria-label="REMO: tools"><img src="remo.png" alt="" draggable="false"></button>
 </div>
 
+<script src="live.js"></script>
 <script src="web.js"></script>
 <script src="qr.js"></script>
+<script src="account.js"></script>
 <script src="ball.js"></script>
 <script src="kit.js"></script>
 <script src="tools.js"></script>

@@ -30,7 +30,7 @@ async function layout() {
   const now = await api('POST', '/api/drive', { do: 'look' })          // asked for now; an older kit on the watch can't, so fall back to the last one it sent
   if (now && now.ok && now.layout) return now.layout
   await sleep(600)
-  const l = await api('GET', '/api/layout'); if (!l || !l.elements) fail('The watch has not sent its screen yet. Turn on Settings › Mirror to the computer on the watch.')
+  const l = await api('GET', '/api/layout'); if (!l || !l.elements) fail('The watch has not sent its screen yet. Turn on Settings › Connect to a computer › Mirror to your Mac on the watch.')
   return l
 }
 function show(l) {
@@ -62,7 +62,7 @@ const HELP = `Watch Kit command line. KIT=${KIT}
     wireframe <on|off>     draw the labelled boxes on the watch itself
     reload                 load the kit's pages again on the watch (after you change them)
 
-Commands that move or touch need Settings › Let the computer drive on, on the watch.`
+Commands that move or touch need Settings › Connect to a computer › Let your Mac drive on, on the watch.`
 const run = {
   async status() {
     const [w, s] = await Promise.all([api('GET', '/api/watches'), api('GET', '/api/state')])

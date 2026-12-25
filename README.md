@@ -30,8 +30,8 @@ Three pages. Swipe sideways, tap the dots, or press the crown.
 | Setting | What it does |
 |---|---|
 | **Internet** | Online or not, Wi-Fi or cellular, and a test that measures round trip and download speed (on cellular it asks first: the test uses 256 KB) |
-| **Mirror to the computer** | Shows the watch's screen in the simulator. Sends what the screen shows, never pictures, about 1 KB per change. Pauses on cellular unless you allow it |
-| **Let the computer drive** | Lets the simulator, or your agent, tap, swipe, open apps and type on the watch |
+| **Mirror to your Mac** | Shows the watch's screen in the simulator. Sends what the screen shows, never pictures, about 1 KB per change. Pauses on cellular unless you allow it |
+| **Let your Mac drive** | Lets the simulator, or your agent, tap, swipe, open apps and type on the watch |
 | **Microphone** | Records 4 seconds, shows the level, plays it back |
 | **Display & touch** | Screen size, pixel ratio, and a pad that shows every finger |
 | **Device** | Browser, Android version, cores, memory, battery, time zone |
@@ -92,7 +92,7 @@ node server.mjs --lan
 
 It prints an address like `http://192.168.1.20:4400/?watch=1`. Open it in the watch's browser and the kit fills the screen. To see and drive the watch from your computer:
 
-1. On the watch: **Settings › Mirror to the computer** on, and **Settings › Let the computer drive** on.
+1. On the watch: **Settings › Connect to a computer › Mirror to your Mac** on, and **Settings › Connect to a computer › Let your Mac drive** on.
 2. On the computer, in the **Live** panel: **Follow the real watch** on. Turn **Drive the real watch** on too, and your clicks on the simulator happen on the watch.
 
 Things to know:
@@ -141,6 +141,10 @@ MIT. See [LICENSE](LICENSE).
 
 REMO3000 Watch is a product of [Vekero LLC](https://vekero.com/), one of its product lines alongside [Vectero](https://vekero.com/vectero).
 
+## Connect a watch on remo3000.com, with an account
+
+The REMO Watch page (remo3000.com/watch) shows a QR code. On the watch, open **Settings › Connect to a computer** and tap **Scan**. The two are linked: **Mirror to your Mac** and **Let your Mac drive** can now be turned on, on the watch. The page then asks for a username and a password; the watch is logged in with them too, and what you make (app names and notes, their places, what apps save) follows you to every screen you log in on. The accounts themselves are run by the website, not by this repository: a kit on your own computer has none and needs none.
+
 ## Connect a watch by scanning a code
 
 On the computer, open the kit and press **Connect a watch** (Live tab). The kit starts answering on your Wi-Fi and shows a QR code holding its address and a key. On the watch, in the REMO3000 Watch app, open **Settings › Connect to a computer** and point the camera at the code. Say yes, and the watch shows the kit that runs on your computer: you can mirror it, drive it, and see apps the moment you change them. The app remembers the computer; **Use the kit inside the watch** goes back.
@@ -152,7 +156,7 @@ On the computer, open the kit and press **Connect a watch** (Live tab). The kit 
 
 ## The kit as an app on the watch
 
-`android/` turns the kit into a small Android app, **REMO3000 Watch**: the kit's pages are packed inside it, it has no account and talks to no server, and what you make stays in the app. It is a plain app, not a home screen, so the watch's own launcher and Settings stay as they are.
+`android/` turns the kit into a small Android app, **REMO3000 Watch**: the kit's pages are packed inside it, until you connect it, it has no account and talks to no server, and what you make stays in the app. It is a plain app, not a home screen, so the watch's own launcher and Settings stay as they are.
 
 ```
 sh android/build.sh

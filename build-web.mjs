@@ -37,6 +37,6 @@ const h = createHash('sha256'); for (const f of all) h.update(await readFile(f))
 const v = h.digest('hex').slice(0, 8)
 for (const f of all.filter(f => f.endsWith('.html'))) {
   const t = await readFile(f, 'utf8')
-  await writeFile(f, t.replace(/((?:src|href)=")((?:\.\.\/\.\.\/)?(?:web|kit|tools|app)\.(?:js|css))(")/g, (m, a, u, b) => a + u + '?v=' + v + b))
+  await writeFile(f, t.replace(/((?:src|href)=")((?:\.\.\/\.\.\/)?(?:web|kit|tools|app|live|account|qr|ball)\.(?:js|css))(")/g, (m, a, u, b) => a + u + '?v=' + v + b))
 }
 console.log('hosted page: ' + OUT + ' (' + apps.length + ' apps)')

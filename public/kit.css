@@ -378,3 +378,28 @@ body.redlining .remo { display: none; } body.redlining .notice { z-index: 905; }
 /* add an app: the stand-in, and what was said */
 .ask-bang { width: 56px; height: 56px; margin: 0 auto 8px; border-radius: 50%; background: #fff; color: #000; font: 700 34px/56px -apple-system, Roboto, sans-serif; text-align: center; }
 .ask-text { min-height: 110px; font-size: 18px; line-height: 1.35; }
+
+/* ---- Settings › Connect to a computer, on the watch ---- */
+.scan-go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 62px; margin: 2px 0 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 650; }
+.scan-go svg { width: 26px; height: 26px; }
+.needs { margin-top: 8px; } .needs.off { opacity: .42; }
+#sheet p b { color: var(--ink); font-weight: 600; } #sheet p b.ok { color: #7ddc9a; font-size: 14.5px; }
+
+/* ---- the account box (account.js), in the panel; the REMO Watch page dresses it its own way ---- */
+.wka-box { padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .07); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.wka b { color: var(--ink); font-weight: 600; } .wka-t { display: block; font-size: 15.5px; margin-bottom: 4px; } .wka p { margin: 0 0 10px; }
+.wka-qr { width: 100%; max-width: 300px; aspect-ratio: 1; margin: 0 auto 14px; background: #fff; border-radius: 10px; overflow: hidden; display: grid; place-items: center; color: #555; } .wka-qr svg { width: 100%; height: 100%; display: block; }
+.wka ol { margin: 6px 0 10px; padding-left: 19px; } .wka li { margin-bottom: 5px; }
+.wka-f label { display: block; margin-bottom: 10px; color: var(--ink2); } .wka-f input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .35); color: var(--ink); font-size: 16px; user-select: text; -webkit-user-select: text; }
+.wka-f input[hidden] { display: none; } .wka-f small { display: block; margin: -2px 0 12px; }
+.wka-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.wka-b { padding: 9px 16px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: var(--ink); font-size: 13.5px; font-weight: 550; text-decoration: none; } .wka-b.main { background: var(--accent); color: var(--accent-ink); } .wka-b:disabled { opacity: .5; }
+.wka-l { display: block; padding: 6px 0; color: var(--accent); font-size: 13px; background: none; text-align: left; }
+.wka-say { min-height: 1.4em; margin-top: 8px !important; } .wka-say.bad { color: #ffb4a8; }
+
+/* the first time, on the simulator's screen: the code to scan, then the account */
+.front { position: absolute; inset: 0; z-index: 300; background: #000; display: grid; place-items: center; font-size: 13px; line-height: 1.4; color: var(--muted); cursor: default; }
+.front .wka-front { width: 62%; text-align: center; } .front .wka-front .wka-qr { width: 250px; max-width: 100%; margin: 6px auto 14px; border-radius: 12px; }
+.front .wka-front .wka-t { font-size: 19px; margin: 0; } .front .wka-say { min-height: 0; margin: 4px 0 0 !important; } .front .wka-links { display: flex; justify-content: center; gap: 22px; margin-top: 4px; }
+.front .wka-one { width: 66%; text-align: center; } .front .wka-one .wka-t { font-size: 18px; } .front .wka-one p { margin-bottom: 8px; } .front .wka-f label { text-align: left; margin-bottom: 7px; } .front .wka-f input { padding: 7px 12px; } .front .wka-f small { font-size: 11.5px; line-height: 1.35; margin: 0 0 8px; } .front .wka-one .wka-l { display: inline-block; padding: 5px 8px 0; }
+body.fronting .notice { display: none; }

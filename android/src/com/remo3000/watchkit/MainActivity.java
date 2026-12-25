@@ -22,8 +22,8 @@ import java.io.InputStream;
  * REMO3000 Watch: the Watch Kit, full screen, as an app.
  *
  * The kit's pages are packed inside the app (assets/kit, made by build-web.mjs) and shown under a made-up
- * address that never leaves the watch. The kit keeps what you make in the app's own storage. There is no
- * account and no server. Links to anywhere else (Google Play, a web page) open outside, in the watch's own apps.
+ * address that never leaves the watch. Until you connect, the kit keeps what you make in the app's own storage, with
+ * no account and no server. Links to anywhere else (Google Play, a web page) open outside, in the watch's own apps.
  * The crown arrives in the page as the F9 key by itself; Back is passed to the page as Escape.
  *
  * Connecting to a computer: the kit's Settings can ask for a scan (ScanActivity). The code the kit shows on a
@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     AppBall ball;                  // the app ball, drawn by the app over the page while the apps page shows
     void js(String code) { web.evaluateJavascript(code, null); }
     String[] waitingWeb;
+    volatile String carried = "";
 
     /** What the kit's page may ask of the watch: a scan, and going back to the kit inside the watch. Nothing else. */
     class Bridge {
@@ -125,6 +126,8 @@ public class MainActivity extends Activity {
             if (updating) return; updating = true;
             new Thread(new Runnable() { @Override public void run() { try { fetchUpdate(); } catch (Throwable e) { say("failed", 0, e.getClass().getSimpleName()); } updating = false; } }).start();
         }
+        /** What was made in the kit inside the watch, once, for the kit you just connected to (so it comes along to your account). */
+        @android.webkit.JavascriptInterface public String carry() { String c = carried; carried = ""; if (c.length() > 0) prefs().edit().putString("carried", c).apply(); return c; }
         @android.webkit.JavascriptInterface public void disconnect() {
             runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
         }
@@ -264,11 +267,24 @@ public class MainActivity extends Activity {
         final Uri u = first;
         new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Connect to this computer?")
-            .setMessage(u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "\n\nThe watch will show the kit that runs there.")
+            .setMessage(u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "\n\nThis watch will show the kit from there, with what you made here.")
             .setNegativeButton("No", null)
             .setPositiveButton("Connect", new android.content.DialogInterface.OnClickListener() {
-                @Override public void onClick(android.content.DialogInterface d, int which) { prefs().edit().putString("link", u.toString()).apply(); web.loadUrl(u.toString()); }
+                @Override public void onClick(android.content.DialogInterface d, int which) { prefs().edit().putString("link", u.toString()).apply(); follow(u.toString()); }
             }).show();
+    }
+
+    /** Goes to the connected kit. Leaving the kit inside the watch, it first asks that page for what was made there. */
+    void follow(final String to) {
+        Uri at = web.getUrl() == null ? null : Uri.parse(web.getUrl());
+        carried = "";
+        if (at == null || !HOST.equals(at.getHost())) { web.loadUrl(to); return; }
+        web.evaluateJavascript("window.WKSync?JSON.stringify(WKSync.pack()):''", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) {
+                try { Object o = new org.json.JSONTokener(v == null ? "" : v).nextValue(); if (o instanceof String && !o.equals(prefs().getString("carried", ""))) carried = (String) o; } catch (Exception e) { }
+                web.loadUrl(to);
+            }
+        });
     }
 
     /** The computer's kit didn't answer: say so, and show the kit inside the watch (the link is kept for next time). */

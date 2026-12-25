@@ -21,18 +21,28 @@
     var box = document.getElementById('pairBox'), btn = document.getElementById('bPair'), out = document.getElementById('pairOut')
     if (!box) return
     if (window.WK_WEB && document.getElementById('brandHome')) document.getElementById('brandHome').href = '/'      // on a website, its own front page
-    if (window.WK_WEB) {                                   // the web copy has no server to connect to: its code opens this same page on the watch
-      var u = new URL('./?watch=1', location.href).href, open = false
-      var draw = function () {
-        btn.textContent = open ? 'Hide the code' : 'Open on a watch'; out.hidden = !open
-        if (open && !out.firstChild) {
-          out.innerHTML = '<div class="code">' + window.WKQR.svg(u, 300, 'L') + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner opens it in the watch\u2019s browser.<span id="pairApp"></span> This is the web copy: to mirror and drive a watch from your computer, <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">run the kit there</a>.<code>' + WK.esc(u) + '</code></div>'
-          fetch('../remo3000-watch.apk', { method: 'HEAD' }).then(function (r) { if (r.ok) document.getElementById('pairApp').innerHTML = ' No app yet? <a href="../remo3000-watch.apk">Get it for the watch</a>.' }).catch(function () { })
-        }
+    if (window.WK_WEB) {                                   // the hosted page: its code links the watch, and an account keeps what is made (account.js)
+      btn.style.display = 'none'; out.className = 'wka-box'; out.hidden = false
+      front(function () { window.WKAccount.mount(out, { kit: null }) })
+      if (new URLSearchParams(location.search).get('connect') === '1') setTimeout(function () { out.scrollIntoView({ block: 'center' }) }, 600)
+      return
+    }
+    /* No watch connected yet: this page opens with the code on the watch's own screen, then asks for the account there. */
+    function front(then) {
+      var L = window.WKLive, me, el, known = false
+      try { known = !!localStorage.getItem('wkweb.acct') } catch (e) { }
+      if (WK.store.get('frontOff', false)) return then()
+      function up() {
+        if (el) return; el = document.createElement('div'); el.className = 'front no-snap'; document.body.classList.add('fronting')
+        ;['pointerdown', 'pointermove', 'pointerup', 'click', 'wheel', 'touchstart', 'touchmove', 'touchend', 'keydown', 'contextmenu'].forEach(function (t) { el.addEventListener(t, function (e) { e.stopPropagation() }) })
+        document.getElementById('watch').appendChild(el)
       }
-      btn.onclick = function () { open = !open; draw() }
-      if (new URLSearchParams(location.search).get('connect') === '1') { open = true; setTimeout(function () { out.scrollIntoView({ block: 'center' }) }, 600) }
-      draw(); return
+      function down() { if (el) el.remove(); el = null; document.body.classList.remove('fronting'); then() }
+      if (!known) up()
+      L.ready.then(function () {
+        me = L.me; if (!L.here || (me.name && me.paired)) return down()
+        up(); window.WKAccount.mount(el, { front: true, done: down, skip: function () { WK.store.set('frontOff', true) } })
+      })
     }
     function show(r) {
       var u = r && r.on && r.urls && r.urls[0]
@@ -78,9 +88,6 @@
   if (window.WK_WEB) {
     document.title = 'REMO3000 Watch'
     var sub = document.querySelector('.brand .sub'); if (sub) sub.firstChild.nodeValue = 'Watch '
-    var live = $('pane-live'), q = live.querySelector('p.quiet'), grp = live.querySelector('.group')
-    if (q) q.innerHTML = 'This is the hosted simulator. Connecting a real watch (mirroring it, driving it) needs the kit running on your own computer: <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">get it on GitHub</a>.'
-    if (grp) grp.style.display = 'none'
     if (!WK.store.get('webOk', false)) {
       var n = document.createElement('div'); n.className = 'notice no-snap'
       n.innerHTML = '<span><b>REMO3000 Watch is a shared, open project.</b> What you make on this page helps build programs for everyone to use. To keep your work to yourself, run it on your own computer instead. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></span><button class="btn accent">OK</button>'
