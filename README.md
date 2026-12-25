@@ -23,7 +23,7 @@ There is also a hosted copy, **REMO3000 Watch**, at https://remo3000.com/watch/d
 Three pages. Swipe sideways, tap the dots, or press the crown.
 
 1. **Clock.** A plain white analogue face. Tap it and twelve orbs open round the edge, one per hour. Tap an empty orb to put one of your apps there; tap a full one to open it; hold one to change or remove it. Tap the middle to close them.
-2. **Apps.** Outlined spheres on a ball you can spin. A sphere with an icon is an app: tap it to open it. An empty sphere (a plus) is a place to add one: tap it, name the app, and type or say what it should be. A small dot means a note is waiting for your agent. Hold any sphere to change it or remove it; a removed starter app can be put back from its empty sphere. **Settings** is one of the spheres.
+2. **Apps.** A ball of shaded white spheres you can spin, darker towards the back. A sphere with a black icon is an app: tap it to open it; the name of the one facing you shows at the top. A plain sphere is a place to add one: tap it, name the app, and type or say what it should be. Hold an app's sphere to change it or remove it. **Settings** is one of the spheres.
 3. **Log.** Everything that happened, newest first.
 **Settings** (the gear on the sphere). The base for anything you build:
 
@@ -116,7 +116,7 @@ The look follows the round-watch guidance of Wear OS (Material 3 Expressive) and
 - full-width pill rows that shrink toward the edge as they scroll;
 - a main button that hugs the bottom edge;
 - a small clock at the top;
-- a sphere of apps: plain outlined circles that fade into the dark at the back.
+- a sphere of apps: shaded white spheres with black icons, darker towards the back.
 
 The styles are in `public/kit.css`. Change the colours at the top of the file.
 

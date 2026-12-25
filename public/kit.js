@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.10'
+  var VERSION = '1.11'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -135,21 +135,23 @@
   var apps = [], balls = [], rotX = -0.3, rotY = 0.5, vx = 0, vy = 0.004, drag = null, raf = 0, S = $('sphere')
   var globe = $('globe'), gg = globe.getContext('2d'), GP = [], gdpr = Math.min(2, window.devicePixelRatio || 1)
   ;(function () { var n = 170; for (var i = 0; i < n; i++) { var y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5)); GP.push([Math.cos(th) * r, y, Math.sin(th) * r]) } })()
+  var PLACES = 42, shownName = null
   function sphereR() { return Math.min(watch.clientWidth, watch.clientHeight) * 0.39 }
   function globeSize() { globe.width = Math.round(watch.clientWidth * gdpr); globe.height = Math.round(watch.clientHeight * gdpr) }
   function build() {
     balls.forEach(function (b) { b.el.remove() }); balls = []
     var all = apps.concat([{ id: 'settings', name: 'Settings', sys: true, built: true }])     // Settings lives on the sphere, like any app
+    while (all.length < PLACES) all.push({ id: '', spare: true })         // the rest of the ball: plain spheres, each a place for a new app
     var n = all.length, step = Math.max(1, Math.round(n * 0.38))
     function gcd(a, b) { return b ? gcd(b, a % b) : a }
     while (gcd(step, n) !== 1) step++                                    // a stride that visits every place once, so neighbours in the list sit far apart
     all.forEach(function (a, j) {
       var i = (j * step) % n, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5))
       var el = document.createElement('div')
-      var empty = a.hidden || !(a.built || a.name || a.note || (a.voice && a.voice.length))
+      var empty = a.spare || a.hidden || !(a.built || a.name || a.note || (a.voice && a.voice.length))
       el.className = 'ball' + (a.sys ? ' built sys' : empty ? ' blank' : a.built ? ' built' : ' asked')
-      el.innerHTML = empty ? '<span class="plus">+</span>' : (a.sys ? svg('gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '') + (a.name ? '<span>' + esc(a.name) + '</span>' : '')
-      el.setAttribute('data-wf', 'app:' + a.id + (a.name ? ' ' + a.name : ''))
+      el.innerHTML = empty ? '' : a.sys ? svg('gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '<b>' + esc((a.name || '?').slice(0, 1).toUpperCase()) + '</b>'
+      if (!a.spare) el.setAttribute('data-wf', 'app:' + a.id + (a.name ? ' ' + a.name : ''))
       S.appendChild(el); balls.push({ el: el, app: a, x: Math.cos(th) * r, y: y, z: Math.sin(th) * r })
     })
     draw(); kick()
@@ -157,12 +159,16 @@
   function draw() {
     var W = watch.clientWidth, H = watch.clientHeight, R = sphereR(), cx = W / 2, cy = H * 0.46, u = Math.min(1, W / 480)
     var cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY), i, x, y, z, z0, f
+    S.style.setProperty('--ball', Math.round(Math.min(W * 0.18, 0.64 * Math.sqrt(4 * Math.PI / Math.max(1, balls.length)) * R / u)) + 'px')
+    var front = null, fz = 0.55
     for (i = 0; i < balls.length; i++) {
       var b = balls[i]; x = b.x * cY + b.z * sY; z0 = -b.x * sY + b.z * cY; y = b.y * cX - z0 * sX; z = b.y * sX + z0 * cX; f = (z + 1) / 2
       var k = 0.84 + 0.16 * f                                             // a little perspective: far balls sit nearer the middle
-      b.el.style.transform = 'translate(' + (cx + x * R * k).toFixed(1) + 'px,' + (cy + y * R * k).toFixed(1) + 'px) scale(' + ((0.34 + 0.66 * f) * u).toFixed(3) + ')'
-      b.el.style.opacity = (0.06 + 0.94 * f * f).toFixed(2); b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
+      b.el.style.transform = 'translate(' + (cx + x * R * k).toFixed(1) + 'px,' + (cy + y * R * k).toFixed(1) + 'px) scale(' + ((0.42 + 0.58 * f) * u).toFixed(3) + ')'
+      if (z > fz && b.app.name && !b.el.classList.contains('blank')) { fz = z; front = b.app }
+      b.el.style.setProperty('--dark', (0.86 * (1 - f * f)).toFixed(2)); b.el.style.zIndex = String(Math.round(f * 100)); b.el.style.pointerEvents = f < 0.45 ? 'none' : ''
     }
+    var nm = front ? front.name : ''; if (nm !== shownName) { shownName = nm; $('sphereName').textContent = nm; $('sphereName').classList.toggle('on', !!nm) }   // the name of the app facing you
   }
   function tickSphere() {
     raf = 0
@@ -173,7 +179,7 @@
   function kick() { if (!raf) raf = requestAnimationFrame(tickSphere) }
   document.addEventListener('visibilitychange', kick)
   function ballAt(el) { for (var i = 0; i < balls.length; i++) if (balls[i].el === el || balls[i].el.contains(el)) return balls[i].app; return null }
-  function launch(a) { if (!a) return; if (a.sys) return renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
+  function launch(a) { if (!a) return; if (a.spare) return newApp(); if (a.sys) return renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
   S.addEventListener('pointerdown', function (e) {
     var r = watch.getBoundingClientRect(), x = (e.clientX - r.left) / r.width
     if (x < 0.13 || x > 0.87) return                                      // the edges turn the page
@@ -294,7 +300,7 @@
   /* the note: what should this app be? typed, or spoken (kept as a recording for the agent) */
   var noteApp = null, playing = null
   function openNote(a) {
-    if (!a || a.sys) return; noteApp = a
+    if (!a || a.sys || a.spare) return; noteApp = a
     var v = (a.voice || []).slice().reverse()
     openSheet('note', a.id,
       '<div class="sub">' + esc(a.id) + (a.built ? ' · <span class="chip good">built</span>' : a.note ? ' · <span class="chip">asked</span>' : '') + '</div>' +
@@ -783,7 +789,7 @@
   }
 
   addEventListener('resize', function () { draw(); drawFace(); edgeScaleAll(); layoutSoon() })
-  $('clock').classList.add('dim'); $('dots').classList.add('hide'); loadApps().then(loadHome); renderSettings(); drawFace()
+  $('clock').classList.add('dim'); $('dots').classList.add('hide'); loadApps().then(loadHome); drawFace()
   api('GET', 'api/log?limit=150').then(function (l) { if (Array.isArray(l)) { events = l.concat(events); renderLog() } })
   connect(); log('kit', 'started', { as: ROLE === 'watch' ? 'watch' : 'simulator', version: VERSION })
 })()
