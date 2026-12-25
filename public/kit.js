@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.5'
+  var VERSION = '1.6'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -490,6 +490,8 @@
     } else if (name === 'link') {
       html = head + info('Showing now', INSIDE ? 'The kit inside this watch' : location.host, 'value:showing now') +
         (INSIDE ? '' : row('box', 'Use the kit inside the watch', 'Leave the computer\u2019s kit', 'id="linkOff" data-wf="button:disconnect"')) +
+        '<input class="note-name" id="linkAddr" placeholder="or type the address" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" data-wf="field:address" style="font-size:15px;font-weight:500;margin:10px 0 4px">' +
+        (APP.connect ? row('open', 'Connect to that address', 'If the camera can\u2019t read the code', 'id="linkGo" data-wf="button:connect to address"') : '') +
         para('On your computer, start the kit and choose <b>Connect a watch</b>. It shows a code. Scan it here and this watch shows that kit: the computer can then mirror and drive it, and apps you change there appear here. Same Wi-Fi for both.')
       edge = { text: 'Scan', icon: 'open', go: function () { try { APP.scan() } catch (e) { toast('The camera is not available') } } }
     } else if (name === 'about') {
@@ -503,6 +505,7 @@
     if ($('swDrive2')) $('swDrive2').onclick = function () { setDrive(!store.get('drive', false)) }
     if ($('swWire')) $('swWire').onclick = function () { wire(); refreshSheet() }
     if ($('pad')) touchPad($('pad'))
+    if ($('linkGo')) $('linkGo').onclick = function () { var v = $('linkAddr').value.trim(); if (!v) return toast('Type the address the kit shows'); if (!/^https?:\/\//i.test(v)) v = 'http://' + v; try { APP.connect(v) } catch (e) { toast('Could not connect') } }
     if ($('linkOff')) $('linkOff').onclick = function () { try { APP.disconnect() } catch (e) { } }
     if ($('playOpen')) { $('playOpen').onclick = function () { playGo('') }; $('playMine').onclick = function () { playGo(null) }; $('playQ').onkeydown = function (e) { if (e.key === 'Enter') playGo($('playQ').value.trim()) } }
   }

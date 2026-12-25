@@ -1,9 +1,11 @@
 /* Watch Kit — a small QR code maker (no library). window.WKQR.make(text) → { size, get(x, y) } or null if too long.
-   Bytes mode, error correction level M, versions 1–9 (up to 180 bytes): enough for an address. */
+   Bytes mode, versions 1–9. make(text, 'L') uses the lightest error correction: fewer, bigger squares, which a small
+   camera reads more easily off a screen (up to 230 bytes); the default 'M' holds up to 180. */
 (function () {
   'use strict'
   // per version: [ecc codewords per block, [blocks, data codewords each], …]
   var M = [null, [10, [1, 16]], [16, [1, 28]], [26, [1, 44]], [18, [2, 32]], [24, [2, 43]], [16, [4, 27]], [18, [4, 31]], [22, [2, 38], [2, 39]], [22, [3, 36], [2, 37]]]
+  var L = [null, [7, [1, 19]], [10, [1, 34]], [15, [1, 55]], [20, [1, 80]], [26, [1, 108]], [18, [2, 68]], [20, [2, 78]], [24, [2, 97]], [30, [2, 116]]]
   var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46]]
   var EXP = [], LOG = []
   ;(function () { var x = 1; for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d } for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255] })()
@@ -23,11 +25,11 @@
   function utf8(s) { var o = [], e = unescape(encodeURIComponent(s)); for (var i = 0; i < e.length; i++) o.push(e.charCodeAt(i)); return o }
   function bch(v, gen, bits) { var r = v << bits, top = 1 << bits; for (var hb = 31; hb >= 0; hb--) if (r >>> hb & 1) { if (hb < bits) break; r ^= gen << (hb - bits) } return r & (top - 1) }
 
-  function make(text) {
-    var bytes = utf8(text), ver = 0, v, i, j
-    for (v = 1; v <= 9; v++) { var cap = 0; for (i = 1; i < M[v].length; i++) cap += M[v][i][0] * M[v][i][1]; if (bytes.length + 2 <= cap) { ver = v; break } }
+  function make(text, level) {
+    var T = level === 'L' ? L : M, fmt = level === 'L' ? 1 : 0, bytes = utf8(text), ver = 0, v, i, j
+    for (v = 1; v <= 9; v++) { var cap = 0; for (i = 1; i < T[v].length; i++) cap += T[v][i][0] * T[v][i][1]; if (bytes.length + 2 <= cap) { ver = v; break } }
     if (!ver) return null
-    var spec = M[ver], nEcc = spec[0], blocks = [], total = 0
+    var spec = T[ver], nEcc = spec[0], blocks = [], total = 0
     for (i = 1; i < spec.length; i++) for (j = 0; j < spec[i][0]; j++) { blocks.push(spec[i][1]); total += spec[i][1] }
     // the bit stream: mode 0100, length (8 bits), the bytes, terminator, pad
     var bits = []
@@ -82,7 +84,7 @@
     function build(m) {
       var g = mod.map(function (r) { return r.slice() }), x, y
       for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (!fn[y][x] && MASK[m](x, y)) g[y][x] ^= 1
-      var f = (0 << 3 | m), fb = (f << 10 | bch(f, 0x537, 10)) ^ 0x5412          // level M is 00
+      var f = (fmt << 3 | m), fb = (f << 10 | bch(f, 0x537, 10)) ^ 0x5412        // level M is 00, L is 01
       for (var i = 0; i < 15; i++) {
         var bit = fb >>> i & 1
         // copy one: around the top-left finder
@@ -114,8 +116,8 @@
     return { size: n, version: ver, get: function (x, y) { return best[y][x] === 1 } }
   }
   /* an SVG picture of the code, with the quiet border it needs */
-  function svg(text, px) {
-    var q = make(text); if (!q) return ''
+  function svg(text, px, level) {
+    var q = make(text, level); if (!q) return ''
     var n = q.size, d = ''
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.get(x, y)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" width="' + (px || 220) + '" height="' + (px || 220) + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>'

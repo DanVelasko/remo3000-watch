@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void scan() {
             runOnUiThread(new Runnable() { @Override public void run() { startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), 7); } });
         }
+        /** The same as a scan, with the address typed instead: it is still shown and asked about before anything loads. */
+        @android.webkit.JavascriptInterface public void connect(final String address) {
+            runOnUiThread(new Runnable() { @Override public void run() { ask(address); } });
+        }
         @android.webkit.JavascriptInterface public void disconnect() {
             runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
         }
@@ -49,11 +53,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         if (code != 7 || result != RESULT_OK || data == null) return;
-        String text = data.getStringExtra("text");
-        final Uri u = text == null ? null : Uri.parse(text.trim());
-        if (u == null || u.getHost() == null || !("http".equals(u.getScheme()) || "https".equals(u.getScheme())) || !"1".equals(u.getQueryParameter("watch"))) {
-            android.widget.Toast.makeText(this, "That is not a Watch Kit code", android.widget.Toast.LENGTH_LONG).show(); return;
+        ask(data.getStringExtra("text"));
+    }
+    void ask(String text) {
+        Uri first = text == null ? null : Uri.parse(text.trim());
+        if (first == null || first.getHost() == null || !("http".equals(first.getScheme()) || "https".equals(first.getScheme()))) {
+            android.widget.Toast.makeText(this, "That is not a Watch Kit address", android.widget.Toast.LENGTH_LONG).show(); return;
         }
+        if (!"1".equals(first.getQueryParameter("watch"))) first = first.buildUpon().appendQueryParameter("watch", "1").build();   // a typed address: the watch's view of it
+        final Uri u = first;
         new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Connect to this computer?")
             .setMessage(u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "\n\nThe watch will show the kit that runs there.")

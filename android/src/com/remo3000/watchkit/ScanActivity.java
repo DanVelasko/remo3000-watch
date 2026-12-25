@@ -41,6 +41,9 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
     HandlerThread thread;
     Handler bg;
     volatile boolean done;
+    TextView hint;
+    int frames;
+    long focusedAt;
     final Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
 
     @Override protected void onCreate(Bundle saved) {
@@ -53,7 +56,7 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         view.setSurfaceTextureListener(this);
         view.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { next(); } });
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
-        TextView hint = new TextView(this);
+        hint = new TextView(this);
         hint.setText("Point at the code on your computer\nTap to change camera");
         hint.setTextColor(0xffffffff); hint.setTextSize(13); hint.setGravity(Gravity.CENTER);
         hint.setShadowLayer(6, 0, 0, 0xff000000);
@@ -83,12 +86,13 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         try {
             cam = Camera.open(camId);
             Camera.Parameters p = cam.getParameters();
-            Camera.Size best = null;                                   // nearest to 640 x 480: plenty for a code, quick to read
+            Camera.Size best = null;                                   // nearest to 1280 x 720: enough detail to read a code off a screen
             for (Camera.Size s : p.getSupportedPreviewSizes())
-                if (best == null || Math.abs(s.width * s.height - 640 * 480) < Math.abs(best.width * best.height - 640 * 480)) best = s;
+                if (best == null || Math.abs(s.width * s.height - 1280 * 720) < Math.abs(best.width * best.height - 1280 * 720)) best = s;
             if (best != null) p.setPreviewSize(best.width, best.height);
             List<String> focus = p.getSupportedFocusModes();
             if (focus != null && focus.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) p.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+            else if (focus != null && focus.contains(Camera.Parameters.FOCUS_MODE_AUTO)) p.setFocusMode(Camera.Parameters.FOCUS_MODE_AUTO);
             cam.setParameters(p);
             Camera.Size s = cam.getParameters().getPreviewSize(); w = s.width; h = s.height;
             cam.setPreviewTexture(view.getSurfaceTexture());
@@ -111,18 +115,41 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         final Handler worker = bg; final int fw = w, fh = h;
         if (done || worker == null || data == null || data.length < fw * fh) return;
         worker.post(new Runnable() { @Override public void run() {
-            String text = null;
-            try {
-                Result r = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new PlanarYUVLuminanceSource(data, fw, fh, 0, 0, fw, fh, false))), hints);
-                text = r.getText();
-            } catch (Exception e) { /* no code in this frame */ }
-            final String found = text;
+            final String found = read(data, fw, fh, hints);
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (done) return;
                 if (found != null) { done = true; setResult(RESULT_OK, new Intent().putExtra("text", found)); finish(); }
-                else if (cam == c) try { c.addCallbackBuffer(data); } catch (Exception e) { }
+                else if (cam == c) {
+                    frames++;
+                    hint.setText("Looking" + "...".substring(0, 1 + frames % 3) + "\nHold the code in the middle, a hand's width away");
+                    try {                                                       // a camera that only focuses when asked: ask every second and a half
+                        if (Camera.Parameters.FOCUS_MODE_AUTO.equals(c.getParameters().getFocusMode()) && System.currentTimeMillis() - focusedAt > 1500) { focusedAt = System.currentTimeMillis(); c.autoFocus(null); }
+                    } catch (Exception e) { }
+                    try { c.addCallbackBuffer(data); } catch (Exception e) { }
+                }
             } });
         } });
+    }
+
+    /**
+     * One camera frame (its brightness plane) → the code's text, or null. Tried several ways, because a code on a screen
+     * is hard on a small camera: the whole frame and its middle, two ways of telling dark from light, and light-on-dark.
+     */
+    static String read(byte[] data, int w, int h, Map<DecodeHintType, Object> hints) {
+        int side = Math.min(w, h) * 3 / 4;
+        PlanarYUVLuminanceSource[] views = {
+            new PlanarYUVLuminanceSource(data, w, h, 0, 0, w, h, false),
+            new PlanarYUVLuminanceSource(data, w, h, (w - side) / 2, (h - side) / 2, side, side, false),
+        };
+        for (PlanarYUVLuminanceSource v : views) for (int inv = 0; inv < 2; inv++) for (int bin = 0; bin < 2; bin++) {
+            try {
+                com.google.zxing.LuminanceSource src = inv == 0 ? v : v.invert();
+                BinaryBitmap bmp = new BinaryBitmap(bin == 0 ? new HybridBinarizer(src) : new com.google.zxing.common.GlobalHistogramBinarizer(src));
+                Result r = new QRCodeReader().decode(bmp, hints);
+                if (r != null && r.getText() != null) return r.getText();
+            } catch (Exception e) { /* not this way */ }
+        }
+        return null;
     }
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int width, int height) { open(); }

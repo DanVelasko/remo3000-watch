@@ -26,7 +26,7 @@
       var draw = function () {
         btn.textContent = open ? 'Hide the code' : 'Open on a watch'; out.hidden = !open
         if (open && !out.firstChild) {
-          out.innerHTML = '<div class="code">' + window.WKQR.svg(u, 148) + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner opens it in the watch\u2019s browser.<span id="pairApp"></span> This is the web copy: to mirror and drive a watch from your computer, <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">run the kit there</a>.<code>' + WK.esc(u) + '</code></div>'
+          out.innerHTML = '<div class="code">' + window.WKQR.svg(u, 300, 'L') + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner opens it in the watch\u2019s browser.<span id="pairApp"></span> This is the web copy: to mirror and drive a watch from your computer, <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">run the kit there</a>.<code>' + WK.esc(u) + '</code></div>'
           fetch('remo3000-watch.apk', { method: 'HEAD' }).then(function (r) { if (r.ok) document.getElementById('pairApp').innerHTML = ' No app yet? <a href="remo3000-watch.apk">Get it for the watch</a>.' }).catch(function () { })
         }
       }
@@ -39,7 +39,7 @@
       btn.textContent = r && r.on ? 'Stop connecting watches' : 'Connect a watch'
       out.hidden = !(r && r.on)
       if (!r || !r.on) return
-      out.innerHTML = u ? '<div class="code">' + window.WKQR.svg(u, 148) + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner works too, or type the address into the watch\u2019s browser. Same Wi-Fi as this computer.<code>' + WK.esc(u) + '</code></div>'
+      out.innerHTML = u ? '<div class="code">' + window.WKQR.svg(u, 300, 'L') + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner works too, or type the address into the watch\u2019s browser. Same Wi-Fi as this computer.<code>' + WK.esc(u) + '</code></div>'
         : '<div class="how"><b>No Wi-Fi address</b>This computer is not on a network a watch can reach. Join Wi-Fi, then try again.</div>'
     }
     function ask(body) { return fetch('api/pair', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(function (r) { return r.ok ? r.json() : null }).catch(function () { return null }) }
