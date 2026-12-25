@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.15'
+  var VERSION = '1.16'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -484,7 +484,7 @@
   function upTell(t) { upSay = t; if ($('upSay')) $('upSay').textContent = t }
   addEventListener('watchupdate', function (e) {
     var d = e.detail || {}
-    upTell(d.state === 'current' ? 'You have the newest version' : d.state === 'loading' ? 'Downloading… ' + (d.pct || 0) + '%' : d.state === 'ready' ? 'Tap Install when the watch asks' : d.state === 'done' ? 'Updated' : 'Could not update: ' + (d.why || 'try again'))
+    upTell(d.state === 'allow' ? 'Turn on \u201cAllow from this source\u201d, go back, and tap again' : d.state === 'current' ? 'You have the newest version' : d.state === 'loading' ? 'Downloading… ' + (d.pct || 0) + '%' : d.state === 'ready' ? 'Tap Install when the watch asks' : d.state === 'done' ? 'Updated' : 'Could not update: ' + (d.why || 'try again'))
     if (d.state !== 'loading') log('update', d.state, d.why ? { why: d.why } : null)
   })
   function openSetting(name) { var s = SET.filter(function (x) { return x[0] === name })[0]; if (!s) return; log('setting', 'open', { setting: name }); renderSetting(name, true) }

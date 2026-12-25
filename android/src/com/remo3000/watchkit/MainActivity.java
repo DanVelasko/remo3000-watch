@@ -108,6 +108,14 @@ public class MainActivity extends Activity {
         }
         /** Fetches the newest build from the kit's site and hands it to the watch to install. The page hears "watchupdate" events. */
         @android.webkit.JavascriptInterface public void update() {
+            // Android lets an app hand over an update only once its owner has allowed it, per app: open that switch, rather than fail later
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                say("allow", 0, null);
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { }
+                } });
+                return;
+            }
             if (updating) return; updating = true;
             new Thread(new Runnable() { @Override public void run() { try { fetchUpdate(); } catch (Throwable e) { say("failed", 0, e.getClass().getSimpleName()); } updating = false; } }).start();
         }
