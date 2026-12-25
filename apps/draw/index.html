@@ -6,23 +6,130 @@
 <title>Draw</title>
 <link rel="stylesheet" href="../../kit.css">
 <script src="../../app.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; touch-action: none; }
+  body.app { background: #000; }
+  #cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+  .ic { width: 44px; height: 44px; border-radius: 50%; border: 0; padding: 0; background: #2a2e35; color: #fff; display: grid; place-items: center; }
+  .ic svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .ic[disabled] { opacity: .35; }
+  .ic:active { filter: brightness(1.4); }
+  .bar { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; gap: 14px; pointer-events: none; z-index: 3; }
+  .bar .ic { pointer-events: auto; }
+  /* the pull tab: its handle always shows at the left edge; tap it and the tools slide in */
+  .tray { position: absolute; left: 0; top: 50%; z-index: 4; display: flex; align-items: center; transform: translate(-112px, -50%); transition: transform .22s ease; }
+  .tray.on { transform: translate(0, -50%); }
+  .tools { width: 112px; box-sizing: border-box; padding: 10px 8px 10px 26px; border-radius: 0 20px 20px 0; background: #16191e; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; justify-items: center; }
+  .tab { width: 20px; height: 62px; border: 0; padding: 0; border-radius: 0 12px 12px 0; background: #2a2e35; display: grid; place-items: center; }
+  .tab i { display: block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
+  .sq { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #16191e; padding: 0; box-sizing: border-box; display: grid; place-items: center; background: #2a2e35; color: #fff; }
+  .sq.on { border-color: #fff; }
+  .sq b { display: block; border-radius: 50%; background: #fff; }
+  .sq svg { width: 62%; height: 62%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .zoom { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); padding: 4px 10px; border-radius: 999px; background: #16191e; color: #fff; font-size: 12px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 3; }
+  .zoom.on { opacity: 1; }
+</style>
 </head>
 <body class="app">
-<!-- Draw: finger painting on a canvas. More than one finger works. -->
-<canvas id="cv" style="position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none"></canvas>
-<div class="pillrow" id="cols" style="position:absolute;left:0;right:0;bottom:17%;pointer-events:none"></div>
-<button class="edge ghost" id="clear">Clear</button>
+<!-- Draw: a big canvas (PAPER screens wide and tall). One finger draws; two fingers pinch to zoom and move.
+     A line is as thick as the finger makes it on screen, so zoomed in it is a finer line on the paper.
+     The tab at the left edge slides out the colours, the thicknesses, the eraser and the bin; tap it again to put it back.
+     The two buttons at the bottom undo and redo. The drawing is kept with Kit.save as { lines: [...] }:
+     a line is { c: colour (null = eraser), w: width on the paper, p: [x, y, x, y, …] }. -->
+<canvas id="cv"></canvas>
+<div class="zoom" id="zoom"></div>
+<div class="tray" id="tray">
+  <div class="tools" id="tools"></div>
+  <button class="tab" id="tab" aria-label="Colours and tools"><i id="dot"></i></button>
+</div>
+<div class="bar">
+  <button class="ic" id="undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"/></svg></button>
+  <button class="ic" id="redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12"/></svg></button>
+</div>
 <script>
-var COLOURS = ['#ffffff', '#9ecaff', '#7ddc9a', '#ffcf6b', '#ff8a80'], colour = COLOURS[0]
-var cv = document.getElementById('cv'), g = cv.getContext('2d'), last = {}, dpr = Math.min(2, devicePixelRatio || 1)
-function size() { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 6 }
-size()
-document.getElementById('cols').innerHTML = COLOURS.map(function (c, i) { return '<button data-c="' + c + '" style="pointer-events:auto;width:30px;height:30px;border-radius:50%;background:' + c + ';border:3px solid ' + (i ? '#000' : '#666') + '"></button>' }).join('')
-document.getElementById('cols').onclick = function (e) { var c = e.target.getAttribute('data-c'); if (!c) return; colour = c; [].forEach.call(this.children, function (b) { b.style.borderColor = b === e.target ? '#666' : '#000' }) }
-cv.onpointerdown = function (e) { cv.setPointerCapture(e.pointerId); last[e.pointerId] = [e.clientX, e.clientY] }
-cv.onpointermove = function (e) { var p = last[e.pointerId]; if (!p) return; g.strokeStyle = colour; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(e.clientX, e.clientY); g.stroke(); last[e.pointerId] = [e.clientX, e.clientY] }
-cv.onpointerup = cv.onpointercancel = function (e) { delete last[e.pointerId] }
-document.getElementById('clear').onclick = function () { g.clearRect(0, 0, innerWidth, innerHeight) }
+var COLOURS = ['#ffffff', '#9ecaff', '#7ddc9a', '#ffcf6b', '#ff8a80', '#c9a0ff', '#ff9f43', '#8d99a6'], WIDTHS = [3, 6, 12], PAPER = 4, MINZ = 0.25, MAXZ = 12
+var $ = function (id) { return document.getElementById(id) }
+var cv = $('cv'), g = cv.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight
+var paper = Math.max(W, H) * PAPER                                   // the paper is a square this many screen points across
+var z = 1, ox = (W - paper) / 2, oy = (H - paper) / 2                // the view: screen = paper * z + offset; starts in the middle
+var lines = [], undone = [], colour = COLOURS[0], width = WIDTHS[1], rubber = false
+var pts = {}, cur = null, pinch = null
+
+/* ---- drawing ---- */
+function one(l) {
+  var p = l.p; if (p.length < 2) return
+  g.globalCompositeOperation = l.c ? 'source-over' : 'destination-out'; g.strokeStyle = l.c || '#000'; g.lineWidth = l.w
+  g.beginPath(); g.moveTo(p[0], p[1]); if (p.length === 2) g.lineTo(p[0] + 0.01, p[1]); for (var i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke()
+}
+function view() { g.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy); g.lineCap = g.lineJoin = 'round' }
+function redraw() {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); view()
+  for (var i = 0; i < lines.length; i++) one(lines[i])
+  if (cur) one(cur)
+  g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#2a2e35'; g.lineWidth = 2 / z; g.strokeRect(0, 0, paper, paper)      // the edge of the paper
+}
+var want = 0
+function soon() { if (!want) want = requestAnimationFrame(function () { want = 0; redraw() }) }
+function size() { W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; redraw() }
+function at(e) { return [(e.clientX - ox) / z, (e.clientY - oy) / z] }
+function buttons() { $('undo').disabled = !lines.length; $('redo').disabled = !undone.length }
+var keepT = 0
+function keep() { clearTimeout(keepT); keepT = setTimeout(function () { var s = { lines: lines }; if (JSON.stringify(s).length < 600000) Kit.save(s) }, 1500) }
+function end() { if (!cur) return; if (cur.p.length >= 2) { lines.push(cur); undone = []; keep() } cur = null; buttons(); soon() }
+
+cv.onpointerdown = function (e) {
+  try { cv.setPointerCapture(e.pointerId) } catch (x) { } pts[e.pointerId] = [e.clientX, e.clientY]; $('tray').classList.remove('on')
+  var ids = Object.keys(pts)
+  if (ids.length === 1) { var p = at(e); cur = { c: rubber ? null : colour, w: (rubber ? width * 2.5 : width) / z, p: [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10] }; soon() }
+  else if (ids.length === 2) {                                         // a second finger: this is a pinch, not a line
+    cur = null; var a = pts[ids[0]], b = pts[ids[1]]
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, z: z, ox: ox, oy: oy }; soon()
+  }
+}
+cv.onpointermove = function (e) {
+  if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY]
+  var ids = Object.keys(pts)
+  if (pinch && ids.length >= 2) {
+    var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2
+    var nz = Math.max(MINZ, Math.min(MAXZ, pinch.z * d / pinch.d))
+    ox = mx - (pinch.mx - pinch.ox) * nz / pinch.z; oy = my - (pinch.my - pinch.oy) * nz / pinch.z; z = nz      // what was under the fingers stays under them
+    $('zoom').textContent = Math.round(z * 100) + '%'; $('zoom').classList.add('on'); soon(); return
+  }
+  if (!cur) return
+  var p = at(e), l = cur.p, n = l.length; if (Math.hypot(p[0] - l[n - 2], p[1] - l[n - 1]) * z < 1.5) return
+  l.push(Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10)
+  if (cur.c) { view(); g.globalCompositeOperation = 'source-over'; g.strokeStyle = cur.c; g.lineWidth = cur.w; g.beginPath(); g.moveTo(l[n - 2], l[n - 1]); g.lineTo(l[n], l[n + 1]); g.stroke() } else soon()   // only the new piece
+}
+cv.onpointerup = cv.onpointercancel = function (e) {
+  delete pts[e.pointerId]
+  if (pinch) { if (!Object.keys(pts).length) { pinch = null; setTimeout(function () { $('zoom').classList.remove('on') }, 700); Kit.log('zoom', { zoom: Math.round(z * 100) }) } return }
+  end()
+}
+
+/* ---- undo and redo ---- */
+$('undo').onclick = function () { if (!lines.length) return; undone.push(lines.pop()); buttons(); keep(); soon() }
+$('redo').onclick = function () { if (!undone.length) return; lines.push(undone.pop()); buttons(); keep(); soon() }
+
+/* ---- the pull tab: colours, thicknesses, eraser, bin ---- */
+function tools() {
+  $('tools').innerHTML = COLOURS.map(function (c) { return '<button class="sq' + (!rubber && c === colour ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '"></button>' }).join('') +
+    WIDTHS.map(function (w) { return '<button class="sq' + (w === width ? ' on' : '') + '" data-w="' + w + '"><b style="width:' + (w + 3) + 'px;height:' + (w + 3) + 'px"></b></button>' }).join('') +
+    '<button class="sq' + (rubber ? ' on' : '') + '" data-do="rubber" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="m14.5 4.5 5 5-9.5 9.5H6l-2.5-2.5a1.5 1.5 0 0 1 0-2zM9 10l5 5M10 19h10"/></svg></button>' +
+    '<button class="sq" data-do="bin" aria-label="Clear everything"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2h9.2L17.5 7"/></svg></button>'
+  $('dot').style.cssText = rubber ? 'background:#000' : 'background:' + colour + ';border-color:' + colour
+}
+$('tab').onclick = function () { $('tray').classList.toggle('on') }
+$('tools').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) return
+  var c = b.getAttribute('data-c'), w = +b.getAttribute('data-w'), d = b.getAttribute('data-do')
+  if (c) { colour = c; rubber = false } else if (w) width = w
+  else if (d === 'rubber') rubber = !rubber
+  else if (d === 'bin') { if (lines.length) { undone = lines.slice().reverse(); lines = []; buttons(); keep(); soon() } }     // redo brings it all back
+  tools()
+}
+addEventListener('resize', size)
+tools(); size()
+Kit.load().then(function (d) { if (d && d.lines && !lines.length) { lines = d.lines; buttons(); soon() } })
 </script>
 </body>
 </html>

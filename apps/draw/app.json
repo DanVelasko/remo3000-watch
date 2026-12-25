@@ -1,5 +1,5 @@
 {
   "name": "Draw",
-  "note": "Starter app. Draw with a finger; pick a colour; Clear starts over.",
+  "note": "Starter app. A big canvas: one finger draws, two fingers pinch to zoom and move. The tab on the left has colours, thicknesses, an eraser and a bin; the bottom buttons undo and redo.",
   "order": 8
 }

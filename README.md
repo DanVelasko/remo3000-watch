@@ -54,7 +54,7 @@ Ten small apps come built, each a single short page in `apps/<name>/index.html`.
 | **Calculator** | A grid of keys inside the screen's curve |
 | **Counter** | The smallest app that remembers something |
 | **Flashlight** | A full-screen colour |
-| **Draw** | Touch, with more than one finger |
+| **Draw** | A big canvas: one finger draws, two pinch to zoom; pull tab with colours, thicknesses, eraser; undo and redo |n one finger |
 | **Dice** | Animation |
 | **Blank app** | The kit's pieces in one page: copy this folder to start your own |
 

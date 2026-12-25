@@ -17,15 +17,15 @@
 </style>
 </head>
 <body class="app">
-<!-- REMO: the little one from the computer, living in the watch. Tap him and he answers; hold and drag to pick him up;
+<!-- REMO: the little one from the computer, living in the watch. He drops in from the top when the app opens and never talks. Tap him and he hops; hold and drag to pick him up;
      let go while moving to throw him; he bounces off the sides and lands on the floor line. Tap empty space and he
      throws an orb there. All of him is buddy.js (remoBuddy) with his two picture sheets; this page only gives him a
      floor and a size. SIZE is his height as a part of the screen. -->
 <div class="floor"></div>
 <script src="buddy.js"></script>
 <script>
-var SIZE = 0.42
-remoBuddy({ app: true, src: 'buddy.webp', src2: 'buddy2.webp', size: Math.round(innerHeight * SIZE), floor: function () { return innerHeight * 0.13 } })
+var SIZE = 0.84
+remoBuddy({ app: true, quiet: true, drop: true, src: 'buddy.webp', src2: 'buddy2.webp', size: Math.round(innerHeight * SIZE), floor: function () { return innerHeight * 0.13 } })
 Kit.log('remo', { size: Math.round(innerHeight * SIZE) })
 </script>
 </body>
