@@ -20,7 +20,19 @@
   ;(function () {
     var box = document.getElementById('pairBox'), btn = document.getElementById('bPair'), out = document.getElementById('pairOut')
     if (!box) return
-    if (window.WK_WEB) { box.hidden = true; return }
+    if (window.WK_WEB) {                                   // the web copy has no server to connect to: its code opens this same page on the watch
+      var u = new URL('./?watch=1', location.href).href, open = false
+      var draw = function () {
+        btn.textContent = open ? 'Hide the code' : 'Open on a watch'; out.hidden = !open
+        if (open && !out.firstChild) {
+          out.innerHTML = '<div class="code">' + window.WKQR.svg(u, 148) + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner opens it in the watch\u2019s browser.<span id="pairApp"></span> This is the web copy: to mirror and drive a watch from your computer, <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">run the kit there</a>.<code>' + WK.esc(u) + '</code></div>'
+          fetch('remo3000-watch.apk', { method: 'HEAD' }).then(function (r) { if (r.ok) document.getElementById('pairApp').innerHTML = ' No app yet? <a href="remo3000-watch.apk">Get it for the watch</a>.' }).catch(function () { })
+        }
+      }
+      btn.onclick = function () { open = !open; draw() }
+      if (new URLSearchParams(location.search).get('connect') === '1') { open = true; setTimeout(function () { out.scrollIntoView({ block: 'center' }) }, 600) }
+      draw(); return
+    }
     function show(r) {
       var u = r && r.on && r.urls && r.urls[0]
       btn.textContent = r && r.on ? 'Stop connecting watches' : 'Connect a watch'
