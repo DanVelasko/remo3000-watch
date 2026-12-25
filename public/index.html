@@ -99,6 +99,10 @@
       <div class="switchrow"><div><b>Follow the watch</b><small>This screen shows what the watch shows</small></div><button class="sw" id="swFollow"></button></div>
       <div class="switchrow"><div><b>Drive the watch</b><small>Your clicks and drags here happen on the watch</small></div><button class="sw" id="swDrive"></button></div>
     </div>
+    <div class="pair" id="pairBox">
+      <button class="btn" id="bPair">Connect a watch</button>
+      <div class="pair-out" id="pairOut" hidden></div>
+    </div>
     <div class="btnrow"><button class="btn" id="bWire">Wireframe</button><button class="btn" id="bAdd">New app</button><button class="btn" id="bReload">Reload</button></div>
   </div>
   <div class="pane" id="pane-log"><div id="sideLog"></div></div>
@@ -122,6 +126,7 @@
 </div>
 
 <script src="web.js"></script>
+<script src="qr.js"></script>
 <script src="kit.js"></script>
 <script src="tools.js"></script>
 </body>

@@ -25,12 +25,50 @@ import java.io.InputStream;
  * address that never leaves the watch. The kit keeps what you make in the app's own storage. There is no
  * account and no server. Links to anywhere else (Google Play, a web page) open outside, in the watch's own apps.
  * The crown arrives in the page as the F9 key by itself; Back is passed to the page as Escape.
+ *
+ * Connecting to a computer: the kit's Settings can ask for a scan (ScanActivity). The code the kit shows on a
+ * computer holds that kit's address and key. After you say yes, this app shows that kit instead of its own, and
+ * remembers it. If the computer can't be reached, it goes back to the kit inside the watch.
  */
 public class MainActivity extends Activity {
     static final String HOST = "watchkit.invalid";            // ".invalid" can never be a real site
     static final String START = "https://" + HOST + "/index.html?watch=1";
     WebView web;
     PermissionRequest waiting;
+
+    /** What the kit's page may ask of the watch: a scan, and going back to the kit inside the watch. Nothing else. */
+    class Bridge {
+        @android.webkit.JavascriptInterface public void scan() {
+            runOnUiThread(new Runnable() { @Override public void run() { startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), 7); } });
+        }
+        @android.webkit.JavascriptInterface public void disconnect() {
+            runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
+        }
+    }
+    android.content.SharedPreferences prefs() { return getSharedPreferences("kit", MODE_PRIVATE); }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code != 7 || result != RESULT_OK || data == null) return;
+        String text = data.getStringExtra("text");
+        final Uri u = text == null ? null : Uri.parse(text.trim());
+        if (u == null || u.getHost() == null || !("http".equals(u.getScheme()) || "https".equals(u.getScheme())) || !"1".equals(u.getQueryParameter("watch"))) {
+            android.widget.Toast.makeText(this, "That is not a Watch Kit code", android.widget.Toast.LENGTH_LONG).show(); return;
+        }
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Connect to this computer?")
+            .setMessage(u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "\n\nThe watch will show the kit that runs there.")
+            .setNegativeButton("No", null)
+            .setPositiveButton("Connect", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int which) { prefs().edit().putString("link", u.toString()).apply(); web.loadUrl(u.toString()); }
+            }).show();
+    }
+
+    /** The computer's kit didn't answer: say so, and show the kit inside the watch (the link is kept for next time). */
+    void fallBack(Uri failed) {
+        if (failed == null || HOST.equals(failed.getHost())) return;
+        android.widget.Toast.makeText(this, "Can't reach the computer. Showing the kit inside the watch.", android.widget.Toast.LENGTH_LONG).show();
+        web.loadUrl(START);
+    }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -55,9 +93,13 @@ public class MainActivity extends Activity {
                     return res;
                 } catch (Exception e) { return missing(); }
             }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) { if (r.isForMainFrame()) fallBack(r.getUrl()); }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) fallBack(r.getUrl()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if (HOST.equals(u.getHost())) return false;
+                Uri at = Uri.parse(v.getUrl() == null ? START : v.getUrl());                       // inside a connected kit, its own pages stay here
+                if (!HOST.equals(at.getHost()) && at.getHost() != null && at.getHost().equals(u.getHost()) && at.getPort() == u.getPort()) return false;
                 try {
                     Intent i = "intent".equals(u.getScheme()) ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME) : new Intent(Intent.ACTION_VIEW, u);
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i);
@@ -74,9 +116,10 @@ public class MainActivity extends Activity {
                 else { waiting = r; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 1); }
             }
         });
+        web.addJavascriptInterface(new Bridge(), "WatchKitApp");
         setContentView(web);
         web.requestFocus();
-        if (saved == null) web.loadUrl(START); else web.restoreState(saved);
+        if (saved != null) web.restoreState(saved); else web.loadUrl(prefs().getString("link", START));
     }
 
     static WebResourceResponse missing() {

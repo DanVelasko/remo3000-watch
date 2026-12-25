@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.3'
+  var VERSION = '1.4'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -388,6 +388,9 @@
     ['mic', 'Microphone', 'mic'], ['display', 'Display & touch', 'touch'], ['device', 'Device', 'chip'], ['data', 'Data use', 'data'],
     ['storage', 'Storage', 'box'], ['play', 'Google Play', 'store'], ['dev', 'For developers', 'code'], ['about', 'About', 'info']
   ]
+  /* Inside the REMO3000 Watch app (android/), the page can ask the watch to scan the code the kit shows on a computer */
+  var APP = window.WatchKitApp || null, INSIDE = location.hostname === 'watchkit.invalid'
+  if (APP) SET.splice(1, 0, ['link', 'Connect to a computer', 'open'])
   function conn() { var c = navigator.connection || {}; return c.type && c.type !== 'unknown' ? (c.type === 'wifi' ? 'Wi-Fi' : c.type === 'cellular' ? 'Cellular' : c.type[0].toUpperCase() + c.type.slice(1)) : (c.effectiveType ? c.effectiveType.toUpperCase() : 'Unknown') }
   function uaInfo() {
     var ua = navigator.userAgent, ch = ua.match(/Chrome\/(\d+)/), an = ua.match(/Android ([\d.]+)/)
@@ -395,6 +398,7 @@
   }
   function totalUsed() { var n = 0; for (var k in used) n += used[k]; return n }
   function sub(k) {
+    if (k === 'link') return INSIDE ? 'Scan the code the kit shows' : 'Connected to ' + location.host
     if (k === 'internet') return (navigator.onLine ? 'Online' : 'Offline') + ' · ' + conn()
     if (k === 'mirror') return !store.get('mirror', false) ? 'Off' : mirrorPaused() ? 'Paused on cellular' : 'On'
     if (k === 'drive') return store.get('drive', false) ? 'On · ' + driveCount + ' done' : 'Off'
@@ -481,6 +485,11 @@
       html = head + swRow('swWire', 'Wireframe', 'Outline every labelled part', document.body.classList.contains('wf')) +
         info('Apps', 'GET /api/apps') + info('Log', 'GET /api/log') + info('Wireframe', 'GET /api/layout') + info('Screen state', 'GET /api/state') + info('Drive', 'POST /api/drive') + info('Live', 'GET /api/events') +
         para('Point your coding agent at this folder and say: Read AGENTS.md, then build the apps the notes ask for.')
+    } else if (name === 'link') {
+      html = head + info('Showing now', INSIDE ? 'The kit inside this watch' : location.host, 'value:showing now') +
+        (INSIDE ? '' : row('box', 'Use the kit inside the watch', 'Leave the computer\u2019s kit', 'id="linkOff" data-wf="button:disconnect"')) +
+        para('On your computer, start the kit and choose <b>Connect a watch</b>. It shows a code. Scan it here and this watch shows that kit: the computer can then mirror and drive it, and apps you change there appear here. Same Wi-Fi for both.')
+      edge = { text: 'Scan', icon: 'open', go: function () { try { APP.scan() } catch (e) { toast('The camera is not available') } } }
     } else if (name === 'about') {
       html = head + '<div class="big" style="font-size:30px;font-weight:600">Watch Kit</div><div class="sub">version ' + VERSION + '</div>' +
         para('A blank slate for the 4G watch: say what each app should be, and let your agent build it.') +
@@ -492,6 +501,7 @@
     if ($('swDrive2')) $('swDrive2').onclick = function () { setDrive(!store.get('drive', false)) }
     if ($('swWire')) $('swWire').onclick = function () { wire(); refreshSheet() }
     if ($('pad')) touchPad($('pad'))
+    if ($('linkOff')) $('linkOff').onclick = function () { try { APP.disconnect() } catch (e) { } }
     if ($('playOpen')) { $('playOpen').onclick = function () { playGo('') }; $('playMine').onclick = function () { playGo(null) }; $('playQ').onkeydown = function (e) { if (e.key === 'Enter') playGo($('playQ').value.trim()) } }
   }
 

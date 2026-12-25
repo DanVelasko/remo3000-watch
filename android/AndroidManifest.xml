@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- REMO3000 Watch: the Watch Kit as an app. Everything it shows is packed inside it; it has no account and
-     talks to no server. The permissions: the microphone for the voice app, vibration for taps, and the
+     talks to no server, unless you scan a code to show the kit that runs on your own computer. The permissions: the microphone for the voice app, vibration for taps, and the
      internet only for the kit's own Settings checks (ping, speed) and for links you open. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.remo3000.watchkit">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the camera: only to scan the code that connects the watch to the kit on your computer -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:label="REMO3000 Watch" android:icon="@drawable/icon" android:allowBackup="false"
-        android:theme="@style/Kit" android:hardwareAccelerated="true">
+        android:theme="@style/Kit" android:hardwareAccelerated="true" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden" android:screenOrientation="nosensor">
             <intent-filter>
@@ -16,5 +19,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ScanActivity" android:exported="false" android:screenOrientation="nosensor" />
     </application>
 </manifest>

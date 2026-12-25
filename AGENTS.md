@@ -64,3 +64,7 @@ The make and model of the watch are not part of this kit, on purpose. You don't 
 
 
 Change `server.mjs` or the files in `public/` only if the person asks you to. Apps go in `apps/`. Never delete anything in `data/`: those are their notes and recordings.
+
+## Connecting a real watch
+
+`POST /api/pair {"on": true}` (from this computer only) makes the kit answer on the Wi-Fi and returns `urls`: the address a watch opens, with its key. The page shows it as a QR code (`public/qr.js`), which the watch app scans (`android/`, Settings › Connect to a computer). Requests that don't come from this computer need that key (`?key=` once, then a cookie). `{"on": false}` closes it. State is in `data/pair.json`.

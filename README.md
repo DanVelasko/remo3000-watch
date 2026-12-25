@@ -139,6 +139,15 @@ MIT. See [LICENSE](LICENSE).
 
 REMO3000 Watch is a product of [Vekero LLC](https://vekero.com/), one of its product lines alongside [Vectero](https://vekero.com/vectero).
 
+## Connect a watch by scanning a code
+
+On the computer, open the kit and press **Connect a watch** (Live tab). The kit starts answering on your Wi-Fi and shows a QR code holding its address and a key. On the watch, in the REMO3000 Watch app, open **Settings › Connect to a computer** and point the camera at the code. Say yes, and the watch shows the kit that runs on your computer: you can mirror it, drive it, and see apps the moment you change them. The app remembers the computer; **Use the kit inside the watch** goes back.
+
+- Without the app, any QR scanner or typing the address into the watch's browser does the same.
+- Only a device that carries the key gets in; everything else on the Wi-Fi is refused. **Stop connecting watches** closes it and throws the key away.
+- The camera picture is read on the watch and never sent anywhere.
+- `node server.mjs --lan` does the same from the start and prints the address.
+
 ## The kit as an app on the watch
 
 `android/` turns the kit into a small Android app, **REMO3000 Watch**: the kit's pages are packed inside it, it has no account and talks to no server, and what you make stays in the app. It is a plain app, not a home screen, so the watch's own launcher and Settings stay as they are.

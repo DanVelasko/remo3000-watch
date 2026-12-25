@@ -10,6 +10,7 @@ import { readFile, writeFile, appendFile, mkdir, stat, readdir } from 'node:fs/p
 import { join, extname, normalize, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { networkInterfaces } from 'node:os'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
 const DATA = join(ROOT, 'data'), AUDIO = join(DATA, 'audio'), APPS = join(ROOT, 'apps')
@@ -84,9 +85,46 @@ function asked(apps) {
 }
 const safeId = id => /^[a-z0-9-]{1,40}$/.test(id || '') ? id : null
 
-const server = createServer(async (req, res) => {
+/* ---- connecting a watch ----
+   The kit answers only this computer until you ask it to connect a watch ("Connect a watch" on the page, or
+   --lan). Then it also listens on this computer's Wi-Fi address, and anything that is not this computer must carry
+   the key: it comes in the address the QR code holds (?key=…) and is then kept by the watch as a cookie. The key
+   and the choice are kept in data/pair.json, so a watch stays connected across restarts. "Stop" forgets the key. */
+const PAIR = join(DATA, 'pair.json')
+let pair = { on: false, key: '' }
+try { pair = { ...pair, ...JSON.parse(await readFile(PAIR, 'utf8')) } } catch { }
+const lanAddrs = () => { const out = []; for (const list of Object.values(networkInterfaces())) for (const n of list || []) if (n.family === 'IPv4' && !n.internal) out.push(n.address); return out }
+const isLocal = req => { const a = req.socket.remoteAddress || ''; return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1' }
+const pairUrls = () => pair.on && pair.key ? lanAddrs().map(a => 'http://' + a + ':' + PORT + '/?watch=1&key=' + pair.key) : []
+const extra = new Map()                                   // Wi-Fi address → its listener
+async function savePair() { await mkdir(DATA, { recursive: true }); await writeFile(PAIR, JSON.stringify(pair)) }
+function syncLan() {
+  if (LAN) return                                         // --lan already listens everywhere
+  const want = pair.on ? lanAddrs() : []
+  for (const [a, sv] of extra) if (!want.includes(a)) { sv.close(); if (sv.closeAllConnections) sv.closeAllConnections(); extra.delete(a) }
+  for (const a of want) if (!extra.has(a)) { const sv = createServer(handle); sv.on('error', () => extra.delete(a)); sv.listen(PORT, a); extra.set(a, sv) }
+}
+
+const server = createServer(handle)
+async function handle(req, res) {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname
+    const local = isLocal(req)
+    if (!local) {                                         // a watch (or anything else on the Wi-Fi): the key, or nothing
+      const k = url.searchParams.get('key') || (/(?:^|;\s*)wkkey=([a-f0-9]+)/.exec(req.headers.cookie || '') || [])[1] || ''
+      if (!pair.on || !pair.key || k.length !== pair.key.length || !timingSafeEqual(Buffer.from(k), Buffer.from(pair.key)))
+        return send(res, 403, 'This kit is not open to this device. On the computer, choose "Connect a watch" and scan the code it shows.', 'text/plain')
+      if (url.searchParams.get('key')) res.setHeader('Set-Cookie', 'wkkey=' + pair.key + '; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly')
+    }
+    if (p === '/api/pair') {
+      if (!local) return send(res, 403, { error: 'only from the computer the kit runs on' })
+      if (req.method === 'POST') {
+        const b = await body(req, 1e4).then(x => JSON.parse(x.toString() || '{}')).catch(() => ({}))
+        if (b.on) { pair.on = true; if (!pair.key) pair.key = randomBytes(12).toString('hex') } else { pair.on = false; pair.key = '' }
+        await savePair(); syncLan()
+      }
+      return send(res, 200, { on: pair.on, urls: pairUrls(), lan: lanAddrs().length > 0 })
+    }
     /* ---- the API ---- */
     if (p === '/api/apps' && req.method === 'GET') return send(res, 200, await withBuilt(await loadApps()))
     if (p === '/api/apps' && req.method === 'POST') {                      // a new blank app on the sphere
@@ -204,10 +242,11 @@ const server = createServer(async (req, res) => {
     if (e && e.code === 'ENOENT') return send(res, 404, 'not found', 'text/plain')
     send(res, 500, { error: String(e && e.message || e) })
   }
-})
+}
 server.listen(PORT, LAN ? '0.0.0.0' : '127.0.0.1', async () => {
   console.log('Watch Kit: http://localhost:' + PORT)
-  if (LAN) for (const list of Object.values(networkInterfaces())) for (const n of list || [])
-    if (n.family === 'IPv4' && !n.internal) console.log('  on the watch (same Wi-Fi): http://' + n.address + ':' + PORT + '/?watch=1')
+  if (LAN && !pair.on) { pair.on = true; if (!pair.key) pair.key = randomBytes(12).toString('hex'); await savePair() }
+  syncLan()
+  for (const u of pairUrls()) console.log('  on the watch (same Wi-Fi): ' + u)
   console.log('  apps: ' + (await readdir(APPS)).length + ' built · notes in data/apps.json · log in data/log.jsonl')
 })
