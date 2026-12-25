@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     static final String START = "https://" + HOST + "/index.html?watch=1";
     WebView web;
     PermissionRequest waiting;
+    String[] waitingWeb;
 
     /** What the kit's page may ask of the watch: a scan, and going back to the kit inside the watch. Nothing else. */
     class Bridge {
@@ -44,6 +45,13 @@ public class MainActivity extends Activity {
         /** The same as a scan, with the address typed instead: it is still shown and asked about before anything loads. */
         @android.webkit.JavascriptInterface public void connect(final String address) {
             runOnUiThread(new Runnable() { @Override public void run() { ask(address); } });
+        }
+        /** Text onto the watch's clipboard, for pasting anywhere (the apps' Kit.copy). */
+        @android.webkit.JavascriptInterface public void copy(final String text) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Watch Kit", text == null ? "" : text));
+            } });
         }
         @android.webkit.JavascriptInterface public void disconnect() {
             runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
@@ -117,11 +125,16 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest r) {
-                boolean mic = false;
-                for (String x : r.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) mic = true;
-                if (!mic || !HOST.equals(r.getOrigin().getHost())) { r.deny(); return; }
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-                else { waiting = r; requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 1); }
+                // the kit inside the watch may use the microphone (voice) and the camera (text scan); nothing else may
+                java.util.ArrayList<String> web = new java.util.ArrayList<>(), need = new java.util.ArrayList<>();
+                for (String x : r.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) { web.add(x); need.add(Manifest.permission.RECORD_AUDIO); }
+                    else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) { web.add(x); need.add(Manifest.permission.CAMERA); }
+                }
+                if (web.isEmpty() || !HOST.equals(r.getOrigin().getHost())) { r.deny(); return; }
+                boolean have = true; for (String p : need) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) have = false;
+                if (have) r.grant(web.toArray(new String[0]));
+                else { waiting = r; waitingWeb = web.toArray(new String[0]); requestPermissions(need.toArray(new String[0]), 1); }
             }
         });
         web.addJavascriptInterface(new Bridge(), "WatchKitApp");
@@ -145,12 +158,14 @@ public class MainActivity extends Activity {
         if (p.endsWith(".webp")) return "image/webp";
         if (p.endsWith(".md")) return "text/markdown";
         if (p.endsWith(".mp4")) return "video/mp4";
+        if (p.endsWith(".wasm")) return "application/wasm";
         return "application/octet-stream";
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         if (waiting == null) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) waiting.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); else waiting.deny();
+        boolean all = results.length > 0; for (int g : results) if (g != PackageManager.PERMISSION_GRANTED) all = false;
+        if (all) waiting.grant(waitingWeb); else waiting.deny();
         waiting = null;
     }
 

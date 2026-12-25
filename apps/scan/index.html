@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Text scan</title>
+<link rel="stylesheet" href="../../kit.css">
+<script src="../../app.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; background: #000; overflow: hidden; touch-action: none; }
+  #cam, #shot { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cam { object-fit: cover; background: #000; }
+  #shot { display: none; }
+  #shot canvas { position: absolute; left: 0; top: 0; }
+  .say { position: absolute; left: 14%; right: 14%; top: 9%; text-align: center; color: #fff; font: 500 13px/1.35 var(--font); text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: none; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; align-items: center; gap: 10px; }
+  .snap { width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff; background: rgba(255, 255, 255, .22); padding: 0; }
+  .snap:active { background: #fff; }
+  .mini { border: 0; border-radius: 999px; padding: 11px 15px; font: 600 13px var(--font); color: #fff; background: rgba(20, 22, 26, .86); }
+  .mini.main { background: #fff; color: #000; }
+  .mini[disabled] { opacity: .4; }
+  #flip { position: absolute; right: 12%; bottom: 11%; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: none; }
+</style>
+</head>
+<body class="app">
+<!-- Text scan: the camera, then the words in the picture. Drag over words to mark them, then Copy.
+     The reading is done on the device by Tesseract (vendor/): no picture or text leaves it.
+     LANG is the language it reads; MAX is the longest side of the picture it reads, in pixels (bigger is slower). -->
+<video id="cam" autoplay playsinline muted></video>
+<div id="shot"><canvas id="pic"></canvas><canvas id="marks"></canvas></div>
+<div class="say" id="say">Starting the camera…</div>
+<button class="mini" id="flip" aria-label="Other camera">⟳</button>
+<div class="bar" id="barCam"><button class="snap" id="snap" aria-label="Take the picture"></button></div>
+<div class="bar" id="barShot" style="display:none"><button class="mini" id="again">Retake</button><button class="mini" id="all">All</button><button class="mini main" id="copy" disabled>Copy</button></div>
+<script src="vendor/tesseract.min.js"></script>
+<script>
+var LANG = 'eng', MAX = 1100
+var $ = function (id) { return document.getElementById(id) }
+var cam = $('cam'), pic = $('pic'), marks = $('marks'), say = $('say')
+var stream = null, facing = 'environment', words = [], picked = {}, scale = 1, offX = 0, offY = 0, worker = null, busy = false
+
+function tell(t) { say.textContent = t }
+
+/* ---- the camera ---- */
+function startCam() {
+  stopCam()
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return tell('This page can\u2019t use a camera here (it needs https, localhost or the watch app)')
+  navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 960 } } }).then(function (s) {
+    stream = s; cam.srcObject = s; tell('Point at the text, then press the button')
+    navigator.mediaDevices.enumerateDevices().then(function (d) { if (d.filter(function (x) { return x.kind === 'videoinput' }).length > 1) $('flip').style.display = 'block' }).catch(function () { })
+  }).catch(function (e) { tell(e && e.name === 'NotAllowedError' ? 'The camera was not allowed' : 'No camera could be opened') })
+}
+function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop() }); stream = null } }
+$('flip').onclick = function () { facing = facing === 'environment' ? 'user' : 'environment'; startCam() }
+
+/* ---- the picture, and reading it ---- */
+function show(shot) { $('shot').style.display = shot ? 'block' : 'none'; cam.style.display = shot ? 'none' : ''; $('barCam').style.display = shot ? 'none' : ''; $('barShot').style.display = shot ? '' : 'none'; if (shot) $('flip').style.display = 'none' }
+$('snap').onclick = function () {
+  if (!stream || !cam.videoWidth) return
+  var k = Math.min(1, MAX / Math.max(cam.videoWidth, cam.videoHeight)), c = document.createElement('canvas')
+  c.width = Math.round(cam.videoWidth * k); c.height = Math.round(cam.videoHeight * k)
+  c.getContext('2d').drawImage(cam, 0, 0, c.width, c.height)
+  Kit.buzz(20); stopCam(); read(c)
+}
+function engine() {
+  if (worker) return Promise.resolve(worker)
+  if (!window.Tesseract) return Promise.reject(new Error('no reader'))
+  var here = new URL('vendor/', location.href).href
+  return Tesseract.createWorker(LANG, 1, { workerPath: here + 'worker.min.js', corePath: here, langPath: here, gzip: true, workerBlobURL: false,
+    logger: function (m) { if (busy && m.status === 'recognizing text') tell('Reading… ' + Math.round(m.progress * 100) + '%') } }).then(function (w) { worker = w; return w })
+}
+function read(source) {
+  var W = innerWidth, H = innerHeight
+  scale = Math.min(W / source.width, H / source.height); offX = (W - source.width * scale) / 2; offY = (H - source.height * scale) / 2
+  ;[pic, marks].forEach(function (c) { c.width = W; c.height = H; c.style.width = W + 'px'; c.style.height = H + 'px' })
+  var g = pic.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.drawImage(source, offX, offY, source.width * scale, source.height * scale)
+  words = []; picked = {}; draw(); show(true); busy = true; tell('Reading…'); $('copy').disabled = true
+  return engine().then(function (w) { return w.recognize(source) }).then(function (r) {
+    busy = false
+    var line = -1, lastY = null
+    words = (r.data.words || []).filter(function (x) { return x.text && x.text.trim() && x.confidence > 35 }).map(function (x, i) {
+      var b = x.bbox, mid = (b.y0 + b.y1) / 2
+      if (lastY === null || mid < lastY.y0 || mid > lastY.y1) line++            // a new line when this word's middle is outside the last word's height
+      lastY = b
+      return { text: x.text.trim(), line: line, x: offX + b.x0 * scale, y: offY + b.y0 * scale, w: (b.x1 - b.x0) * scale, h: (b.y1 - b.y0) * scale }
+    })
+    draw(); tell(words.length ? 'Drag over the words you want' : 'No text found. Try closer, and hold still')
+    Kit.log('read', { words: words.length })
+    return words
+  }).catch(function (e) {
+    busy = false; tell('The text reader could not start here. It works in the watch app and in the kit on your own computer'); Kit.log('reader failed', { why: String(e && e.message || e).slice(0, 120) })
+    return []
+  })
+}
+function draw() {
+  var g = marks.getContext('2d'); g.clearRect(0, 0, marks.width, marks.height)
+  words.forEach(function (w, i) {
+    if (picked[i]) { g.fillStyle = 'rgba(255, 214, 10, .45)'; g.fillRect(w.x - 2, w.y - 2, w.w + 4, w.h + 4) }
+    g.strokeStyle = picked[i] ? '#ffd60a' : 'rgba(255, 255, 255, .75)'; g.lineWidth = picked[i] ? 2 : 1; g.strokeRect(w.x - 2, w.y - 2, w.w + 4, w.h + 4)
+  })
+  var n = Object.keys(picked).length; $('copy').disabled = !n; $('copy').textContent = n ? 'Copy ' + n : 'Copy'
+}
+function text() {
+  var out = '', line = null
+  words.forEach(function (w, i) { if (!picked[i]) return; out += line === null ? '' : w.line !== line ? '\n' : ' '; out += w.text; line = w.line })
+  return out
+}
+
+/* ---- marking words: a finger dragged over them marks them; starting on a marked word unmarks instead ---- */
+var stroke = null
+function at(x, y) { for (var i = 0; i < words.length; i++) { var w = words[i]; if (x >= w.x - 7 && x <= w.x + w.w + 7 && y >= w.y - 7 && y <= w.y + w.h + 7) return i } return -1 }
+function touch(e) { var i = at(e.clientX, e.clientY); if (i < 0) return; if (stroke.on === null) stroke.on = !picked[i]; if (stroke.on) picked[i] = true; else delete picked[i]; draw() }
+marks.addEventListener('pointerdown', function (e) { stroke = { on: null }; try { marks.setPointerCapture(e.pointerId) } catch (er) { } touch(e) })
+marks.addEventListener('pointermove', function (e) { if (stroke) touch(e) })
+marks.addEventListener('pointerup', function () { stroke = null })
+marks.addEventListener('pointercancel', function () { stroke = null })
+
+$('all').onclick = function () { var every = Object.keys(picked).length === words.length; picked = {}; if (!every) words.forEach(function (w, i) { picked[i] = true }); draw() }
+$('again').onclick = function () { show(false); words = []; picked = {}; startCam() }
+$('copy').onclick = function () {
+  var t = text(); if (!t) return
+  Kit.copy(t).then(function (ok) { Kit.buzz(30); tell(ok ? 'Copied: ' + (t.length > 60 ? t.slice(0, 60) + '…' : t) : 'Could not copy here'); Kit.log('copied', { letters: t.length }) })
+}
+addEventListener('pagehide', stopCam)
+window.scanRead = read; window.scanText = text; window.scanPick = function () { words.forEach(function (w, i) { picked[i] = true }); draw() }      // for checking the reader without a camera
+startCam()
+</script>
+</body>
+</html>

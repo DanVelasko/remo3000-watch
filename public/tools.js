@@ -27,7 +27,7 @@
         btn.textContent = open ? 'Hide the code' : 'Open on a watch'; out.hidden = !open
         if (open && !out.firstChild) {
           out.innerHTML = '<div class="code">' + window.WKQR.svg(u, 300, 'L') + '</div><div class="how"><b>Scan this with the watch</b>In the REMO3000 Watch app: Settings, then Connect to a computer. Any other code scanner opens it in the watch\u2019s browser.<span id="pairApp"></span> This is the web copy: to mirror and drive a watch from your computer, <a href="https://github.com/DanVelasko/remo3000-watch" target="_blank" rel="noopener">run the kit there</a>.<code>' + WK.esc(u) + '</code></div>'
-          fetch('remo3000-watch.apk', { method: 'HEAD' }).then(function (r) { if (r.ok) document.getElementById('pairApp').innerHTML = ' No app yet? <a href="remo3000-watch.apk">Get it for the watch</a>.' }).catch(function () { })
+          fetch('../remo3000-watch.apk', { method: 'HEAD' }).then(function (r) { if (r.ok) document.getElementById('pairApp').innerHTML = ' No app yet? <a href="../remo3000-watch.apk">Get it for the watch</a>.' }).catch(function () { })
         }
       }
       btn.onclick = function () { open = !open; draw() }

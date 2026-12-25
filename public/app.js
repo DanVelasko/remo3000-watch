@@ -5,6 +5,7 @@
      Kit.save(object)          keeps one JSON object for this app (data/store/<id>.json on the computer)
      Kit.log(what, extra)      adds a line to the watch's log
      Kit.buzz(ms or [pattern]) vibrates, where the device can
+     Kit.copy(text)            → a promise of true once the text is on the clipboard (the watch's own, in the watch app)
      Kit.speech.available      whether this browser can turn speech into text
      Kit.speech.listen({ partial(text), done(text), error(why) })  → { stop() }
      Kit.esc(text)             text made safe to put into HTML                                              */
@@ -24,6 +25,13 @@
     load: function () { return json('GET', 'api/store/' + id).catch(function () { return {} }) },
     save: function (o) { return json('PUT', 'api/store/' + id, o).catch(function () { }) },
     log: function (what, extra) { var e = { kind: id, what: what, from: 'app' }; for (var k in extra || {}) e[k] = extra[k]; return json('POST', 'api/log', e).catch(function () { }) },
+    copy: function (t) {
+      t = String(t == null ? '' : t)
+      try { var app = window.WatchKitApp || (parent !== window && parent.WatchKitApp); if (app && app.copy) { app.copy(t); return Promise.resolve(true) } } catch (e) { }
+      function old() { try { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0'; document.body.appendChild(a); a.focus(); a.select(); var ok = document.execCommand('copy'); a.remove(); return !!ok } catch (e) { return false } }
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { return true }, old)
+      return Promise.resolve(old())
+    },
     buzz: function (p) { try { if (navigator.vibrate) navigator.vibrate(p) } catch (e) { } },
     esc: function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) },
     speech: {

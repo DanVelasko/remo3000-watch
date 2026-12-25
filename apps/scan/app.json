@@ -1,0 +1,5 @@
+{
+  "name": "Text scan",
+  "note": "Starter app. Point the camera at text and take a picture. It finds the words; drag over the ones you want and copy them.",
+  "order": 2
+}

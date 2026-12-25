@@ -70,3 +70,7 @@ Change `server.mjs` or the files in `public/` only if the person asks you to. Ap
 `POST /api/pair {"on": true}` (from this computer only) makes the kit answer on the Wi-Fi and returns `urls`: the address a watch opens, with its key. The page shows it as a QR code (`public/qr.js`), which the watch app scans (`android/`, Settings › Connect to a computer). Requests that don't come from this computer need that key (`?key=` once, then a cookie). `{"on": false}` closes it. State is in `data/pair.json`.
 
 `PUT /api/apps/<id> {"hidden": true}` takes a built app off the sphere (its files stay); `false` puts it back.
+
+## Text scan, the camera and the clipboard
+
+`apps/scan` opens the camera, reads the words in a picture on the device (Tesseract, in `apps/scan/vendor/`, about 11 MB) and copies the marked ones. In the watch app the kit's own pages may use the camera and microphone; `Kit.copy(text)` puts text on the watch's clipboard. A camera needs https, localhost or the watch app. Big libraries an app carries go in its `vendor/` folder (`build-web.mjs --no-vendor` leaves them out).

@@ -2,7 +2,7 @@
 
 # Watch Kit
 
-**A blank slate for the 4G square watch.** You say what each app should be, by typing or by voice, and your coding agent builds it. The kit comes with a simulator, a clock, ten small starter apps to change and learn from, the settings every program on the watch needs, and a live link so your computer (or your agent) can see the watch's screen and drive it.
+**A blank slate for the 4G square watch.** You say what each app should be, by typing or by voice, and your coding agent builds it. The kit comes with a simulator, a clock, eleven small starter apps to change and learn from, the settings every program on the watch needs, and a live link so your computer (or your agent) can see the watch's screen and drive it.
 
 [WATCH.md](WATCH.md) describes the watch: its screen, its software, cellular, and its limits. The watch's make and model are left out on purpose, so neither you nor your agent needs them.
 

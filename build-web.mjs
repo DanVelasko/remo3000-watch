@@ -8,7 +8,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 
-const ROOT = dirname(fileURLToPath(import.meta.url)), OUT = resolve(process.argv[2] || join(ROOT, 'dist'))
+/* --no-vendor leaves out each app's vendor/ folder (big libraries an app carries, like Text scan's reader): for a host
+   whose rules stop them running anyway. */
+const ARGS = process.argv.slice(2), NO_VENDOR = ARGS.includes('--no-vendor')
+const ROOT = dirname(fileURLToPath(import.meta.url)), OUT = resolve(ARGS.filter(a => !a.startsWith('--'))[0] || join(ROOT, 'dist'))
 if (OUT === ROOT || ROOT.startsWith(OUT)) { console.error('choose a folder of its own'); process.exit(1) }
 await rm(OUT, { recursive: true, force: true }); await mkdir(OUT, { recursive: true })
 await cp(join(ROOT, 'public'), OUT, { recursive: true })
@@ -16,7 +19,7 @@ const apps = []
 for (const d of await readdir(join(ROOT, 'apps'), { withFileTypes: true })) {
   if (!d.isDirectory() || !/^[a-z0-9-]{1,40}$/.test(d.name)) continue
   const dir = join(ROOT, 'apps', d.name); try { await stat(join(dir, 'index.html')) } catch { continue }
-  await cp(dir, join(OUT, 'apps', d.name), { recursive: true })
+  await cp(dir, join(OUT, 'apps', d.name), { recursive: true, filter: f => !(NO_VENDOR && /[\\/]vendor$/.test(f)) })
   let meta = {}; try { meta = JSON.parse(await readFile(join(dir, 'app.json'), 'utf8')) } catch { }
   let icon = true; try { await stat(join(dir, 'icon.svg')) } catch { icon = false }
   apps.push({ id: d.name, name: String(meta.name || d.name), note: String(meta.note || ''), order: +meta.order || 99, icon })
