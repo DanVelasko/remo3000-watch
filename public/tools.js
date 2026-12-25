@@ -20,6 +20,7 @@
   ;(function () {
     var box = document.getElementById('pairBox'), btn = document.getElementById('bPair'), out = document.getElementById('pairOut')
     if (!box) return
+    if (window.WK_WEB && document.getElementById('brandHome')) document.getElementById('brandHome').href = '/'      // on a website, its own front page
     if (window.WK_WEB) {                                   // the web copy has no server to connect to: its code opens this same page on the watch
       var u = new URL('./?watch=1', location.href).href, open = false
       var draw = function () {

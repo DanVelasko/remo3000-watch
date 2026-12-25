@@ -336,3 +336,5 @@ body.redlining .remo { display: none; }
 .pair-out .how b { color: var(--ink); font-weight: 600; display: block; margin-bottom: 4px; font-size: 13.5px; }
 .pair-out .how code { display: block; margin: 8px 0; font-size: 11px; word-break: break-all; color: var(--ink2); }
 .pair-out a { color: var(--accent); }
+
+.logo-link { display: inline-block; line-height: 0; pointer-events: auto; cursor: pointer; }
