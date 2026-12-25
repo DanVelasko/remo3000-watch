@@ -374,3 +374,7 @@ body.redlining .remo { display: none; } body.redlining .notice { z-index: 905; }
 /* the ball's hint shows for a few seconds, then gets out of the way */
 .sphere-hint { animation: hintgo .8s 5s forwards; }
 @keyframes hintgo { to { opacity: 0; } }
+
+/* add an app: the stand-in, and what was said */
+.ask-bang { width: 56px; height: 56px; margin: 0 auto 8px; border-radius: 50%; background: #fff; color: #000; font: 700 34px/56px -apple-system, Roboto, sans-serif; text-align: center; }
+.ask-text { min-height: 110px; font-size: 18px; line-height: 1.35; }

@@ -13,6 +13,8 @@ You are building apps for a 480 × 480 watch. The person has said what each app 
 - `GET /api/briefing` is this file, WATCH.md, and then everything they have asked for so far, as one page.
 - They may also paste a picture with red lines drawn on it (the kit's Redline tool). The red marks point at what they mean; they are not part of the design.
 - An app with no note and no voice note hasn't been asked for yet. Leave it.
+- **Add an app, by voice.** On the watch, tapping an empty sphere and choosing **Add an app** starts listening at once; what the wearer says becomes that app's `note` (and its first words its `name`). The app then sits on the ball with a `!` until it is built. `node watch.mjs asks` lists every app waiting like this, in their words; the log shows `app asked` the moment one arrives. Build it at `apps/<id>/index.html` with an `icon.svg` and `app.json`; the `!` becomes its icon and it opens on the watch straight away. If the watch was away from this computer when they asked, it keeps the request and hands it over the next time it connects.
+- **Whose apps.** Apps you build live on this computer and go only to watches paired with it (the pairing key). Nothing here is sent to anyone else's watch, and nobody else's computer can send apps to this one.
 
 ## Build an app
 
@@ -84,6 +86,7 @@ The quickest way to see and move the watch (or the simulator, when no watch is c
 | `status` | which watches are connected, and what the watch shows |
 | `look` | the screen as labelled boxes: label, left,top, width x height, and the window's size |
 | `apps` | every app: id, name, built / blank / removed |
+| `asks` | apps asked for on the watch, in the wearer's words, not built yet |
 | `log [n]`, `follow` | the last n things that happened; new ones as they happen |
 | `go clock\|apps\|log`, `settings`, `setting <name>` | turn to a page, open the Settings app, open one setting |
 | `open <app>`, `note <app>` | open a built app, or its note |

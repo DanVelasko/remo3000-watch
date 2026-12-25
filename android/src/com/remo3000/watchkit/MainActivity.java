@@ -103,6 +103,12 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void ballCover(final boolean on) { runOnUiThread(new Runnable() { public void run() { ball.cover(on); } }); }
         @android.webkit.JavascriptInterface public void ballClose() { runOnUiThread(new Runnable() { public void run() { ball.close(); } }); }
         /** This build's number. */
+        /** An app asked for while away from the computer: kept here, and handed over when the watch next connects to it. */
+        @android.webkit.JavascriptInterface public void wish(String json) {
+            try { org.json.JSONArray l = new org.json.JSONArray(prefs().getString("wishes", "[]")); l.put(new org.json.JSONObject(json)); prefs().edit().putString("wishes", l.toString()).apply(); } catch (Exception e) { }
+        }
+        @android.webkit.JavascriptInterface public String wishes() { return prefs().getString("wishes", "[]"); }
+        @android.webkit.JavascriptInterface public void clearWishes() { prefs().edit().remove("wishes").apply(); }
         @android.webkit.JavascriptInterface public String version() {
             try { return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return ""; }
         }

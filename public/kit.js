@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.17'
+  var VERSION = '1.18'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -144,7 +144,7 @@
   var NAT = window.WatchKitApp && window.WatchKitApp.ballOpen ? { open: function (j) { window.WatchKitApp.ballOpen(j) }, update: function (j) { window.WatchKitApp.ballUpdate(j) }, cover: function (on) { window.WatchKitApp.ballCover(!!on) } } : null
   function ballList() {
     var l = apps.filter(function (a) { return !a.hidden && (a.built || a.name || a.note || (a.voice && a.voice.length)) }).map(function (a) { return { id: a.id, label: a.name || 'New app', mine: true } })
-    return l.concat([{ id: 'settings', label: 'Settings', mine: true }, { id: 'update', label: 'Update', mine: true }, { id: '+new', label: 'New blank app' }])
+    return l.concat([{ id: 'settings', label: 'Settings', mine: true }, { id: 'update', label: 'Update', mine: true }, { id: '+new', label: 'Add an app' }])
   }
   var ballPlaces = {
     get: function () {                                                   // the kept places, with any app not yet on the ball given the first free one
@@ -168,10 +168,12 @@
     }
   }
   function iconPic(inner) { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>') }
+  var BANG = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 9v20" stroke="#111" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="39" r="3.6" fill="#111"/></svg>')   // asked for, not built yet
   function ballIcons() {
     var m = { settings: iconPic(I.gear), update: iconPic(I.down) }
     apps.forEach(function (a) {
       if (a.icon) m[a.id] = 'apps/' + a.id + '/icon.svg'
+      else if (!a.built) m[a.id] = BANG
       else if (a.name) m[a.id] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><text x="24" y="33" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="600" fill="#111">' + esc(a.name.slice(0, 1).toUpperCase()) + '</text></svg>')
     })
     return m
@@ -315,7 +317,68 @@
   function loadHome() { return api('GET', 'api/home').then(function (j) { if (j && Array.isArray(j.slots)) { home = j; if (orbsOn) orbsBuild() } }).catch(function () { }) }
 
   function loadApps() { return api('GET', 'api/apps').then(function (a) { if (Array.isArray(a)) { var same = JSON.stringify(a) === JSON.stringify(apps); apps = a; if (!same) { build(); if (window.WKTools) window.WKTools.changed() } } layoutSoon() }).catch(function () { }) }
-  function newApp() { api('POST', 'api/apps').then(function (a) { return loadApps().then(function () { openNote(byId(a.id)) }) }) }
+  function newApp() { api('POST', 'api/apps').then(function (a) { return loadApps().then(function () { openAsk(byId(a.id)) }) }) }
+
+  /* ADD AN APP: say what it should be. It starts listening at once; the words become the app's note, which is what an
+     agent on the computer reads and builds from (AGENTS.md). Until it is built the app shows "!" on the ball. */
+  var ask = null
+  function askName(t) { var w = t.replace(/[^\w\s'-]/g, ' ').trim().split(/\s+/).slice(0, 3).join(' '); return w ? (w.charAt(0).toUpperCase() + w.slice(1)).slice(0, 24) : '' }
+  function openAsk(a) {
+    if (!a) return
+    var ear = window.WatchKitApp && WatchKitApp.listenOn ? 'watch' : (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'browser' : ''
+    openSheet('ask', a.id,
+      '<div class="ask-bang" data-wf="icon:new app">!</div>' +
+      '<div class="say" id="askSay">' + (ear ? 'Listening… say what this app should do' : 'Type what this app should do') + '</div>' +
+      '<textarea class="note-text ask-text" id="askText" placeholder="What should this app do?" data-wf="field:what it should do"></textarea>',
+      { text: 'Done', icon: 'check', go: function () { askDone(true) } })
+    ask = { app: a, said: '', ear: ear, rec: null, hear: null }
+    var box = $('askText'), show = function (now) { box.value = ask.said + (now ? (ask.said ? ' ' : '') + now : ''); box.scrollTop = box.scrollHeight }
+    var add = function (t) { if (t) ask.said += (ask.said ? ' ' : '') + t; show('') }
+    box.addEventListener('input', function () { ask.said = box.value })                       // typing works too, and fixes a misheard word
+    if (ear === 'watch') {
+      ask.hear = function (e) { var d = e.detail || {}; if (!ask) return
+        if (d.kind === 'partial') show(d.text); else if (d.kind === 'phrase') add(d.text)
+        else if (d.kind === 'error') { $('askSay') && ($('askSay').textContent = d.text || 'Could not listen. Type it instead') } }
+      window.addEventListener('watchspeech', ask.hear); try { WatchKitApp.listenOn() } catch (e) { }
+    } else if (ear === 'browser') {
+      try {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = ask.rec = new SR(); r.continuous = true; r.interimResults = true
+        r.onresult = function (e) { var live = ''; for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) add(e.results[i][0].transcript.trim()); else live += e.results[i][0].transcript } if (live) show(live) }
+        r.onerror = function () { $('askSay') && ($('askSay').textContent = 'Could not listen. Type it instead') }
+        r.onend = function () { if (ask && ask.rec === r) try { r.start() } catch (e) { } }
+        r.start()
+      } catch (e) { }
+    }
+    log('app', 'asking', { app: a.id, ear: ear || 'typed' })
+  }
+  function askStop() {
+    if (!ask) return
+    if (ask.hear) { window.removeEventListener('watchspeech', ask.hear); try { WatchKitApp.stopListening() } catch (e) { } }
+    if (ask.rec) { var r = ask.rec; ask.rec = null; try { r.stop() } catch (e) { } }
+  }
+  function askDone(close) {
+    if (!ask) return
+    var a = ask.app, text = ($('askText') ? $('askText').value : ask.said).trim(); askStop(); ask = null
+    if (close) closeSheet()
+    if (!text) return                                                                         // nothing said: the sphere stays empty
+    var name = askName(text); a.name = name; a.note = text
+    api('PUT', 'api/apps/' + a.id, { name: name, note: text }).then(function () {
+      log('app', 'asked', { app: a.id, name: name, text: text })                              // the agent's cue: an app to build
+      if (INSIDE && APP && APP.wish) try { APP.wish(JSON.stringify({ name: name, text: text, at: Date.now() })) } catch (e) { }   // not connected: kept on the watch until it is
+      toast(INSIDE ? 'Saved. It is sent when you connect' : 'Sent to your computer'); loadApps()
+    })
+  }
+  /* asked for while away from the computer: handed over the moment the watch connects to it */
+  function wishesIn() {
+    if (INSIDE || !APP || !APP.wishes) return
+    var l = []; try { l = JSON.parse(APP.wishes() || '[]') } catch (e) { }
+    if (!l.length) return
+    var one = function (i) {
+      if (i >= l.length) { try { APP.clearWishes() } catch (e) { } loadApps(); return toast(l.length + (l.length === 1 ? ' app' : ' apps') + ' sent to your computer') }
+      api('POST', 'api/apps').then(function (a) { return api('PUT', 'api/apps/' + a.id, { name: l[i].name || '', note: l[i].text || '' }).then(function () { log('app', 'asked', { app: a.id, name: l[i].name, text: l[i].text, saidAt: l[i].at }) }) }).then(function () { one(i + 1) }, function () { })
+    }
+    one(0)
+  }
   function byId(id) { for (var i = 0; i < apps.length; i++) if (apps[i].id === id) return apps[i] }
   $('newApp').addEventListener('click', newApp); $('bAdd').addEventListener('click', newApp)
 
@@ -330,6 +393,7 @@
     setTimeout(function () { layoutSoon() }, 450)
   }
   function closeSheet() {
+    if (ask) askDone(false)
     if (!cur.kind) return
     if (cur.kind === 'note') saveNote(true)
     stopRec(true); stopMicTest(); if (playing) { playing.pause(); playing = null }
@@ -440,6 +504,7 @@
   ]
   /* Inside the REMO3000 Watch app (android/), the page can ask the watch to scan the code the kit shows on a computer */
   var APP = window.WatchKitApp || null, INSIDE = location.hostname === 'watchkit.invalid'
+  setTimeout(wishesIn, 1500)
   if (APP) SET.splice(1, 0, ['link', 'Connect to a computer', 'open'])
   function conn() { var c = navigator.connection || {}; return c.type && c.type !== 'unknown' ? (c.type === 'wifi' ? 'Wi-Fi' : c.type === 'cellular' ? 'Cellular' : c.type[0].toUpperCase() + c.type.slice(1)) : (c.effectiveType ? c.effectiveType.toUpperCase() : 'Unknown') }
   function uaInfo() {

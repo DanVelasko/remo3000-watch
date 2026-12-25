@@ -43,6 +43,7 @@ const HELP = `Watch Kit command line. KIT=${KIT}
     status                 which watches are connected, and what the watch shows
     look                   the screen as labelled boxes (label, left,top, width x height)
     apps                   every app: id, name, built or blank, hidden
+    asks                   apps the wearer asked for (in their words) that are not built yet
     log [n]                the last n things that happened (default 20)
     follow                 new log lines as they happen (Ctrl-C to stop)
 
@@ -69,6 +70,7 @@ const run = {
     console.log('showing: ' + where(s) + (s && s.t ? `  (${ago(s.t)})` : ''))
   },
   async look() { show(await layout()) },
+  async asks() { const l = (await api('GET', '/api/apps')).filter(a => !a.built && !a.hidden && a.note); if (!l.length) return console.log('nothing waiting to be built'); for (const a of l) console.log(`${a.id}  "${a.name || ''}"\n  ${a.note.replace(/\n/g, '\n  ')}\n  → build it at apps/${a.id}/index.html (+ icon.svg, app.json)\n`) },
   async apps() { for (const a of await api('GET', '/api/apps')) console.log(`${a.id.padEnd(14)} ${(a.name || '(no name)').padEnd(18)} ${a.hidden ? 'removed' : a.built ? 'built' : a.note ? 'asked for' : 'blank'}`) },
   async log() { for (const e of (await api('GET', '/api/log?limit=' + (+args[0] || 20)))) line(e) },
   async follow() {
