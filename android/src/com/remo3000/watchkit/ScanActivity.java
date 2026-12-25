@@ -63,6 +63,19 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         lp.bottomMargin = 56;
         root.addView(hint, lp);
+        TextView turn = new TextView(this);                            // for a camera that reports the wrong way up: a quarter turn, remembered
+        turn.setText("Turn"); turn.setTextColor(0xff000000); turn.setTextSize(13); turn.setGravity(Gravity.CENTER);
+        turn.setPadding(34, 16, 34, 16);
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable(); pill.setColor(0xffffffff); pill.setCornerRadius(999);
+        turn.setBackground(pill);
+        turn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
+            android.content.SharedPreferences sp = getSharedPreferences("kit", MODE_PRIVATE);
+            sp.edit().putInt("turn" + camId, (sp.getInt("turn" + camId, 0) + 1) % 4).apply();
+            if (cam != null) try { aim(); } catch (Exception e) { }
+        } });
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tp.topMargin = 40;
+        root.addView(turn, tp);
         setContentView(root);
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] { Manifest.permission.CAMERA }, 1);
     }
@@ -78,6 +91,22 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
         if (view.isAvailable()) open();
     }
     @Override protected void onPause() { super.onPause(); close(); if (thread != null) { thread.quitSafely(); thread = null; } }
+
+    /** Turns the picture upright and keeps its shape: the camera's own angle, the screen's, and any quarter turns asked for. */
+    void aim() {
+        Camera.CameraInfo info = new Camera.CameraInfo();
+        Camera.getCameraInfo(camId, info);
+        int screen = getWindowManager().getDefaultDisplay().getRotation() * 90;
+        int deg = info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT ? (360 - (info.orientation + screen) % 360) % 360 : (info.orientation - screen + 360) % 360;
+        deg = (deg + 90 * getSharedPreferences("kit", MODE_PRIVATE).getInt("turn" + camId, 0)) % 360;
+        cam.setDisplayOrientation(deg);
+        float vw = view.getWidth(), vh = view.getHeight();
+        if (vw <= 0 || vh <= 0 || w <= 0 || h <= 0) return;
+        float shape = deg % 180 == 90 ? (float) h / w : (float) w / h;          // the picture's width over its height, once turned
+        android.graphics.Matrix m = new android.graphics.Matrix();              // fill the screen, cropping the overflow, never stretching
+        if (shape > vw / vh) m.setScale(shape * vh / vw, 1, vw / 2, vh / 2); else m.setScale(1, (vw / shape) / vh, vw / 2, vh / 2);
+        view.setTransform(m);
+    }
 
     void next() { int n = Camera.getNumberOfCameras(); if (n < 2) return; close(); camId = (camId + 1) % n; open(); }
 
@@ -95,6 +124,7 @@ public class ScanActivity extends Activity implements TextureView.SurfaceTexture
             else if (focus != null && focus.contains(Camera.Parameters.FOCUS_MODE_AUTO)) p.setFocusMode(Camera.Parameters.FOCUS_MODE_AUTO);
             cam.setParameters(p);
             Camera.Size s = cam.getParameters().getPreviewSize(); w = s.width; h = s.height;
+            aim();
             cam.setPreviewTexture(view.getSurfaceTexture());
             cam.addCallbackBuffer(new byte[w * h * 3 / 2]);
             cam.setPreviewCallbackWithBuffer(this);
