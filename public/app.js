@@ -13,6 +13,7 @@
   'use strict'
   var id = (location.pathname.match(/\/apps\/([a-z0-9-]+)\//) || [])[1] || 'app'
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition
+  var EAR = null, NATIVE_EAR = false; try { EAR = window.WatchKitApp || (parent !== window && parent.WatchKitApp) || null; NATIVE_EAR = !!(EAR && EAR.listen && EAR.canListen && EAR.canListen()) } catch (e) { }
   /* the kit's API sits two folders up from an app (apps/<id>/). On the hosted page there is no server: the kit's own
      page answers instead (web.js), so the call goes through it. */
   var doFetch = fetch.bind(window); try { if (parent !== window && parent.WK_WEB) doFetch = parent.fetch.bind(parent) } catch (e) { }
@@ -35,9 +36,22 @@
     buzz: function (p) { try { if (navigator.vibrate) navigator.vibrate(p) } catch (e) { } },
     esc: function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) },
     speech: {
-      available: !!SR,
+      available: !!SR || NATIVE_EAR,
+      engine: NATIVE_EAR ? 'watch' : SR ? 'browser' : 'none',
       listen: function (on) {
         on = on || {}
+        if (NATIVE_EAR) {                                       // the watch's own speech service, through the watch app
+          var top = parent !== window ? parent : window, over = false
+          var hear = function (e) {
+            var d = e.detail || {}; if (over) return
+            if (d.kind === 'partial') { if (on.partial) on.partial(d.text) }
+            else if (d.kind === 'final') { over = true; top.removeEventListener('watchspeech', hear); if (on.done) on.done(d.text) }
+            else if (d.kind === 'error') { over = true; top.removeEventListener('watchspeech', hear); if (on.error) on.error(d.text) }
+          }
+          top.addEventListener('watchspeech', hear); addEventListener('pagehide', function () { top.removeEventListener('watchspeech', hear) })
+          try { EAR.listen() } catch (e) { if (on.error) on.error('Couldn\u2019t start listening') }
+          return { stop: function () { try { EAR.stopListening() } catch (e) { } } }
+        }
         if (!SR) { if (on.error) on.error('This browser has no speech recognition'); return { stop: function () { } } }
         var r = new SR(), said = '', ended = false
         r.lang = navigator.language || 'en-US'; r.interimResults = true; r.continuous = false

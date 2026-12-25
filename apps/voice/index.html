@@ -27,6 +27,8 @@ document.getElementById('list').onclick = function (e) {
   lines.splice(+b.getAttribute('data-i'), 1); Kit.save({ lines: lines }); draw()
 }
 Kit.load().then(function (d) { lines = d.lines || []; draw() })
+var HAS_APP = false; try { HAS_APP = !!(window.WatchKitApp || (parent !== window && parent.WatchKitApp)) } catch (e) { }
+Kit.log('speech engine', { engine: Kit.speech.engine, watchApp: HAS_APP })
 if (!Kit.speech.available) { live.textContent = 'This browser has no speech recognition. Use the mic on an app\u2019s note instead: it keeps a recording your agent can turn into text.'; go.style.display = 'none' }
 go.onclick = function () {
   if (rec) { rec.stop(); return }

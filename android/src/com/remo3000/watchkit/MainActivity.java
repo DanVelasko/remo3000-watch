@@ -57,6 +57,18 @@ public class MainActivity extends Activity {
                 if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Watch Kit", text == null ? "" : text));
             } });
         }
+        /** Whether the watch has a speech service to turn talk into text ("1" or ""). */
+        @android.webkit.JavascriptInterface public String canListen() { return android.speech.SpeechRecognizer.isRecognitionAvailable(MainActivity.this) ? "1" : ""; }
+        /** Listens once with the watch's own speech service; the page hears "watchspeech" events: partial, final, error. */
+        @android.webkit.JavascriptInterface public void listen() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 2); return; }
+                hear();
+            } });
+        }
+        @android.webkit.JavascriptInterface public void stopListening() {
+            runOnUiThread(new Runnable() { @Override public void run() { if (ear != null) try { ear.stopListening(); } catch (Exception e) { } } });
+        }
         /** This build's number. */
         @android.webkit.JavascriptInterface public String version() {
             try { return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return ""; }
@@ -69,6 +81,41 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void disconnect() {
             runOnUiThread(new Runnable() { @Override public void run() { prefs().edit().remove("link").apply(); web.loadUrl(START); } });
         }
+    }
+    android.speech.SpeechRecognizer ear;
+    void heard(final String kind, final String text) {
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('watchspeech',{detail:{kind:'" + kind + "',text:" + org.json.JSONObject.quote(text == null ? "" : text) + "}}))", null);
+    }
+    static String first(Bundle b) {
+        java.util.ArrayList<String> l = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+        return l == null || l.isEmpty() ? "" : l.get(0);
+    }
+    void hear() {
+        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { heard("error", "This watch has no speech service"); return; }
+        try {
+            if (ear != null) { ear.destroy(); ear = null; }
+            ear = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+            ear.setRecognitionListener(new android.speech.RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle b) { heard("ready", ""); }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float v) { }
+                @Override public void onBufferReceived(byte[] b) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onEvent(int t, Bundle b) { }
+                @Override public void onPartialResults(Bundle b) { String t = first(b); if (t.length() > 0) heard("partial", t); }
+                @Override public void onResults(Bundle b) { heard("final", first(b)); }
+                @Override public void onError(int e) {
+                    heard("error", e == android.speech.SpeechRecognizer.ERROR_NO_MATCH || e == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "Didn't hear anything"
+                        : e == android.speech.SpeechRecognizer.ERROR_NETWORK || e == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT || e == android.speech.SpeechRecognizer.ERROR_SERVER ? "The speech service needs the internet"
+                        : e == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "The microphone was not allowed" : "The speech service stopped (" + e + ")");
+                }
+            });
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            ear.startListening(i);
+        } catch (Exception e) { heard("error", "The speech service could not start"); }
     }
     static final String SITE = "https://remo3000.com/watch/";
     volatile boolean updating;
@@ -242,6 +289,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == 2) { if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) hear(); else heard("error", "The microphone was not allowed"); return; }
         if (waiting == null) return;
         boolean all = results.length > 0; for (int g : results) if (g != PackageManager.PERMISSION_GRANTED) all = false;
         if (all) waiting.grant(waitingWeb); else waiting.deny();
