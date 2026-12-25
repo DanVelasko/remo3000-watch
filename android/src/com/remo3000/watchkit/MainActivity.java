@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
     static final String START = "https://" + HOST + "/index.html?watch=1";
     WebView web;
     PermissionRequest waiting;
+    AppBall ball;                  // the app ball, drawn by the app over the page while the apps page shows
+    void js(String code) { web.evaluateJavascript(code, null); }
     String[] waitingWeb;
 
     /** What the kit's page may ask of the watch: a scan, and going back to the kit inside the watch. Nothing else. */
@@ -69,6 +71,11 @@ public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface public void stopListening() {
             runOnUiThread(new Runnable() { @Override public void run() { if (ear != null) try { ear.stopListening(); } catch (Exception e) { } } });
         }
+        /** The app ball, drawn by the app: the page hands it the places and the picture, covers it while a sheet is up, closes it on leaving. */
+        @android.webkit.JavascriptInterface public boolean ballOpen(final String json) { runOnUiThread(new Runnable() { public void run() { ball.open(json); } }); return true; }
+        @android.webkit.JavascriptInterface public void ballUpdate(final String json) { runOnUiThread(new Runnable() { public void run() { ball.update(json); } }); }
+        @android.webkit.JavascriptInterface public void ballCover(final boolean on) { runOnUiThread(new Runnable() { public void run() { ball.cover(on); } }); }
+        @android.webkit.JavascriptInterface public void ballClose() { runOnUiThread(new Runnable() { public void run() { ball.close(); } }); }
         /** This build's number. */
         @android.webkit.JavascriptInterface public String version() {
             try { return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode); } catch (Exception e) { return ""; }
@@ -264,7 +271,10 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "WatchKitApp");
-        setContentView(web);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        ball = new AppBall(this, root);
+        setContentView(root);
         web.requestFocus();
         if (saved != null) web.restoreState(saved); else web.loadUrl(prefs().getString("link", START));
     }

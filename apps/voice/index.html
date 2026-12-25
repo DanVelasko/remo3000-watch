@@ -6,6 +6,14 @@
 <title>Voice to text</title>
 <link rel="stylesheet" href="../../kit.css">
 <script src="../../app.js"></script>
+<style>
+  .row.txt { display: block; text-align: left; } .row.txt b { white-space: normal; font-weight: 500; user-select: text; -webkit-user-select: text; }
+  .row.txt.on { outline: 2px solid #fff; }
+  .acts { display: flex; gap: 8px; margin: 8px 0 2px; }
+  .mini { border: 0; border-radius: 999px; padding: 9px 14px; font: 600 13px var(--font); color: #fff; background: #2a2e35; } .mini.main { background: #fff; color: #000; }
+  .edge.stop { background: #ff453a; color: #fff; }
+  .heard { user-select: text; -webkit-user-select: text; }
+</style>
 </head>
 <body class="app">
 <!-- Voice to text: speak, see the words, keep them. The list is saved with Kit.save (data/store/voice.json). -->
@@ -16,30 +24,50 @@
 </div>
 <button class="edge" id="go">Speak</button>
 <script>
-var lines = [], rec = null, live = document.getElementById('live'), go = document.getElementById('go')
+/* One talk: Speak listens until you press Stop, phrase after phrase, joined into one text. Tap a text to pick it,
+   then Copy (to the watch's clipboard, to paste anywhere) or Remove. Copy all takes every text. */
+var lines = [], rec = null, going = false, said = '', picked = -1, live = document.getElementById('live'), go = document.getElementById('go')
 function draw() {
-  document.getElementById('list').innerHTML = lines.slice().reverse().map(function (l, i) {
-    return '<button class="row" data-i="' + (lines.length - 1 - i) + '"><span class="tx"><b style="white-space:normal">' + Kit.esc(l.text) + '</b><small>' + new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · tap to remove</small></span></button>'
+  var h = lines.length ? '<div class="acts"><button class="mini" id="all">Copy all</button></div>' : ''
+  h += lines.slice().reverse().map(function (l, k) {
+    var i = lines.length - 1 - k, on = i === picked
+    return '<div class="row txt' + (on ? ' on' : '') + '" data-i="' + i + '"><span class="tx"><b>' + Kit.esc(l.text) + '</b><small>' + new Date(l.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (on ? '' : ' · tap to copy or remove') + '</small>' +
+      (on ? '<span class="acts"><button class="mini main" data-do="copy">Copy</button><button class="mini" data-do="gone">Remove</button></span>' : '') + '</span></div>'
   }).join('')
+  document.getElementById('list').innerHTML = h
 }
+function copy(t, what) { Kit.copy(t).then(function (ok) { Kit.buzz(25); live.textContent = ok ? 'Copied' + what : 'Could not copy here'; Kit.log('copied', { letters: t.length }) }) }
 document.getElementById('list').onclick = function (e) {
-  var b = e.target.closest('.row'); if (!b) return
-  lines.splice(+b.getAttribute('data-i'), 1); Kit.save({ lines: lines }); draw()
+  if (e.target.id === 'all') return copy(lines.map(function (l) { return l.text }).join('\n'), ' everything')
+  var r = e.target.closest('.row'); if (!r) return
+  var i = +r.getAttribute('data-i'), act = e.target.getAttribute('data-do')
+  if (act === 'copy') return copy(lines[i].text, '')
+  if (act === 'gone') { lines.splice(i, 1); picked = -1; Kit.save({ lines: lines }); return draw() }
+  picked = picked === i ? -1 : i; draw()
 }
 Kit.load().then(function (d) { lines = d.lines || []; draw() })
 var HAS_APP = false; try { HAS_APP = !!(window.WatchKitApp || (parent !== window && parent.WatchKitApp)) } catch (e) { }
 Kit.log('speech engine', { engine: Kit.speech.engine, watchApp: HAS_APP })
 if (!Kit.speech.available) { live.textContent = 'This browser has no speech recognition. Use the mic on an app\u2019s note instead: it keeps a recording your agent can turn into text.'; go.style.display = 'none' }
-go.onclick = function () {
-  if (rec) { rec.stop(); return }
-  live.textContent = 'Listening…'; go.textContent = 'Stop'
+function show(now) { live.textContent = (said + (now ? (said ? ' ' : '') + now : '')) || 'Listening…' }
+function keep() {
+  if (said) { lines.push({ t: Date.now(), text: said }); Kit.save({ lines: lines }); Kit.log('heard', { words: said.split(/\s+/).length }); picked = lines.length - 1; draw() }
+  live.textContent = said ? 'Kept. Tap Speak to add another' : 'Tap Speak and talk'; said = ''
+}
+function hear() {                         // one phrase; when it ends, the next starts, until Stop
   rec = Kit.speech.listen({
-    partial: function (t) { live.textContent = t },
-    done: function (t) { rec = null; go.textContent = 'Speak'
-      if (t) { lines.push({ t: Date.now(), text: t }); Kit.save({ lines: lines }); Kit.log('heard', { words: t.split(/\s+/).length }); draw(); live.textContent = 'Tap Speak and talk' }
-      else live.textContent = 'Didn\u2019t catch that' },
-    error: function (why) { rec = null; go.textContent = 'Speak'; live.textContent = why }
+    partial: function (t) { show(t) },
+    done: function (t) { rec = null; if (t) said += (said ? ' ' : '') + t; show(''); if (going) setTimeout(hear, 150); else keep() },
+    error: function (why) {
+      rec = null
+      if (going && /hear anything|catch/i.test(why)) return setTimeout(hear, 150)      // a pause is not the end
+      var was = going; going = false; go.textContent = 'Speak'; go.classList.remove('stop'); keep(); if (was && !/hear anything/i.test(why)) live.textContent = why
+    }
   })
+}
+go.onclick = function () {
+  if (going) { going = false; go.textContent = 'Speak'; go.classList.remove('stop'); if (rec) rec.stop(); else keep(); return }
+  going = true; said = ''; go.textContent = 'Stop speaking'; go.classList.add('stop'); show(''); hear()
 }
 </script>
 </body>

@@ -8,7 +8,7 @@
    sends pictures; the mirror sends what the screen shows (page, open app, sphere's turn) as a few hundred bytes. */
 (function () {
   'use strict'
-  var VERSION = '1.13'
+  var VERSION = '1.14'
   var $ = function (id) { return document.getElementById(id) }
   var qs = new URLSearchParams(location.search)
   var ON_WATCH = qs.get('watch') === '1' || (Math.min(innerWidth, innerHeight) <= 520 && Math.abs(innerWidth - innerHeight) < 80)
@@ -139,23 +139,62 @@
   var PLACES = 42, shownName = null
   function sphereR() { return Math.min(watch.clientWidth, watch.clientHeight) * 0.39 }
   function globeSize() { globe.width = Math.round(watch.clientWidth * gdpr); globe.height = Math.round(watch.clientHeight * gdpr) }
-  function build() {
-    balls.forEach(function (b) { b.el.remove() }); balls = []
-    var all = apps.concat([{ id: 'settings', name: 'Settings', sys: true, built: true }, { id: 'update', name: 'Update', sys: true, built: true }])     // Settings lives on the sphere, like any app
-    while (all.length < PLACES) all.push({ id: '', spare: true })         // the rest of the ball: plain spheres, each a place for a new app
-    var n = all.length, step = Math.max(1, Math.round(n * 0.38))
-    function gcd(a, b) { return b ? gcd(b, a % b) : a }
-    while (gcd(step, n) !== 1) step++                                    // a stride that visits every place once, so neighbours in the list sit far apart
-    all.forEach(function (a, j) {
-      var i = (j * step) % n, y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * Math.PI * (3 - Math.sqrt(5))
-      var el = document.createElement('div')
-      var empty = a.spare || a.hidden || !(a.built || a.name || a.note || (a.voice && a.voice.length))
-      el.className = 'ball' + (a.sys ? ' built sys' : empty ? ' blank' : a.built ? ' built' : ' asked')
-      el.innerHTML = empty ? '' : a.sys ? svg(a.id === 'update' ? 'down' : 'gear') : a.icon ? '<img alt="" draggable="false" src="apps/' + a.id + '/icon.svg">' : '<b>' + esc((a.name || '?').slice(0, 1).toUpperCase()) + '</b>'
-      if (!a.spare) el.setAttribute('data-wf', 'app:' + a.id + (a.name ? ' ' + a.name : ''))
-      S.appendChild(el); balls.push({ el: el, app: a, x: Math.cos(th) * r, y: y, z: Math.sin(th) * r })
+/* The app ball (ball.js): sixty places on a sphere. In the watch app the app draws it (NAT); elsewhere a canvas does. */
+  var ballApi = null, wantPlace = -1
+  var NAT = window.WatchKitApp && window.WatchKitApp.ballOpen ? { open: function (j) { window.WatchKitApp.ballOpen(j) }, update: function (j) { window.WatchKitApp.ballUpdate(j) }, cover: function (on) { window.WatchKitApp.ballCover(!!on) } } : null
+  function ballList() {
+    var l = apps.filter(function (a) { return !a.hidden && (a.built || a.name || a.note || (a.voice && a.voice.length)) }).map(function (a) { return { id: a.id, label: a.name || 'New app', mine: true } })
+    return l.concat([{ id: 'settings', label: 'Settings', mine: true }, { id: 'update', label: 'Update', mine: true }, { id: '+new', label: 'New blank app' }])
+  }
+  var ballPlaces = {
+    get: function () {                                                   // the kept places, with any app not yet on the ball given the first free one
+      var m = store.get('ballPlaces', null) || {}, gone = store.get('ballGone', []), list = ballList(), ok = {}, used = {}, k
+      list.forEach(function (a) { ok[a.id] = a })
+      for (k in m) { if (!ok[m[k].id] || m[k].id === '+new' || used[m[k].id]) delete m[k]; else used[m[k].id] = true }
+      list.forEach(function (a) {
+        if (!a.mine || used[a.id] || gone.indexOf(a.id) >= 0) return
+        var i = wantPlace >= 0 && !m[wantPlace] ? wantPlace : 0; while (m[i]) i++
+        if (i < 60) { m[i] = { id: a.id, label: a.label, mine: true }; used[a.id] = true; if (i === wantPlace) wantPlace = -1 }
+      })
+      store.set('ballPlaces', m); return m
+    },
+    set: function (m) {
+      var was = store.get('ballPlaces', null) || {}, gone = store.get('ballGone', []), now = {}, k, fresh = -1
+      for (k in m) { if (m[k].id === '+new') { fresh = +k; delete m[k] } else now[m[k].id] = true }
+      for (k in was) if (!now[was[k].id] && gone.indexOf(was[k].id) < 0) gone.push(was[k].id)          // taken off: it stays off until put back
+      gone = gone.filter(function (id) { return !now[id] })
+      store.set('ballPlaces', m); store.set('ballGone', gone)
+      if (fresh >= 0) { wantPlace = fresh; setTimeout(newApp, 50) }                                   // "New blank app": make one, and name it
+    }
+  }
+  function iconPic(inner) { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>') }
+  function ballIcons() {
+    var m = { settings: iconPic(I.gear), update: iconPic(I.down) }
+    apps.forEach(function (a) {
+      if (a.icon) m[a.id] = 'apps/' + a.id + '/icon.svg'
+      else if (a.name) m[a.id] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><text x="24" y="33" text-anchor="middle" font-family="sans-serif" font-size="26" font-weight="600" fill="#111">' + esc(a.name.slice(0, 1).toUpperCase()) + '</text></svg>')
     })
-    draw(); wake()
+    return m
+  }
+  function ballOpen(b) { if (b.id === 'settings') return renderSettings(); if (b.id === 'update') return openUpdate(); if (b.id === '+new') return newApp(); launch(byId(b.id)) }
+  function mountBall() {
+    ballApi = window.WatchBall.mount(S, ballList(), ballOpen, 'sphere', ballPlaces, NAT)
+    ballApi.setIcons(ballIcons())
+  }
+  window.osBallTap = function (i) { if (ballApi && ballApi.tap) ballApi.tap(i) }
+  window.osBallHold = function (i) { if (ballApi && ballApi.hold) ballApi.hold(i) }
+  /* keeps the ball in step with what is showing: the app's own drawing is only up on the apps page, and covered by a sheet or an open app */
+  function ballShow() {
+    if (!window.WatchBall) return
+    if (!NAT) { if (!ballApi) mountBall(); return }
+    if (page === 1 && !ballApi) mountBall()
+    if (page !== 1 && ballApi) { ballApi.destroy(); ballApi = null; window.WatchKitApp.ballClose() }
+    if (ballApi) NAT.cover(!!cur.kind || $('appview').classList.contains('on'))
+  }
+  function build() {
+    balls = []
+    if (ballApi) { ballApi.destroy(); ballApi = null; if (NAT) window.WatchKitApp.ballClose() }
+    ballShow()
   }
   function draw() {
     var W = watch.clientWidth, H = watch.clientHeight, R = sphereR(), cx = W / 2, cy = H * 0.46, u = Math.min(1, W / 480)
@@ -184,6 +223,7 @@
   function ballAt(el) { for (var i = 0; i < balls.length; i++) if (balls[i].el === el || balls[i].el.contains(el)) return balls[i].app; return null }
   function launch(a) { if (!a) return; if (a.spare) return newApp(); if (a.sys) return a.id === 'update' ? openUpdate() : renderSettings(); if (a.built && !a.hidden) openApp(a.id); else openNote(a) }
   S.addEventListener('pointerdown', function (e) {
+    if (ballApi) return                                                   // the ball takes its own touches
     var r = watch.getBoundingClientRect(), x = (e.clientX - r.left) / r.width
     if (x < 0.13 || x > 0.87) return                                      // the edges turn the page
     try { S.setPointerCapture(e.pointerId) } catch (er) { }
@@ -373,7 +413,7 @@
   /* a built app, full screen */
   function openApp(id) { $('appFrame').src = 'apps/' + id + '/index.html?t=' + Date.now(); $('appview').classList.add('on'); $('appview').setAttribute('data-app', id); $('clock').classList.add('dim'); log('app', 'open', { app: id }); stateSoon(); layoutSoon() }
   function closeApp() { $('appview').classList.remove('on'); $('appFrame').src = 'about:blank'; $('appview').removeAttribute('data-app'); $('clock').classList.toggle('dim', page === 0 && !cur.kind); log('app', 'close'); stateSoon(); layoutSoon() }
-  $('appBack').addEventListener('click', closeApp)
+  $('appBack').addEventListener('click', function () { closeApp() })
 
   /* ---------- 2. the log ---------- */
   var events = []
@@ -805,7 +845,13 @@
   }
 
   addEventListener('resize', function () { draw(); drawFace(); edgeScaleAll(); layoutSoon() })
-  $('clock').classList.add('dim'); $('dots').classList.add('hide'); loadApps().then(loadHome); drawFace()
+  $('clock').classList.add('dim'); $('dots').classList.add('hide');   var _os = openSheet, _cs = closeSheet, _oa = openApp, _ca = closeApp, _go = go
+  openSheet = function () { var r = _os.apply(this, arguments); ballShow(); return r }
+  closeSheet = function () { var r = _cs.apply(this, arguments); ballShow(); return r }
+  openApp = function () { var r = _oa.apply(this, arguments); ballShow(); return r }
+  closeApp = function () { var r = _ca.apply(this, arguments); ballShow(); return r }
+  go = function () { var r = _go.apply(this, arguments); ballShow(); return r }
+  loadApps().then(loadHome); drawFace()
   api('GET', 'api/log?limit=150').then(function (l) { if (Array.isArray(l)) { events = l.concat(events); renderLog() } })
   connect(); log('kit', 'started', { as: ROLE === 'watch' ? 'watch' : 'simulator', version: VERSION })
 })()

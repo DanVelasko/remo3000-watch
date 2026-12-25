@@ -23,7 +23,7 @@ There is also a hosted copy, **REMO3000 Watch**, at https://remo3000.com/watch/d
 Three pages. Swipe sideways, tap the dots, or press the crown.
 
 1. **Clock.** A plain white analogue face. Tap it and twelve orbs open round the edge, one per hour. Tap an empty orb to put one of your apps there; tap a full one to open it; hold one to change or remove it. Tap the middle to close them.
-2. **Apps.** A ball of shaded white spheres you can spin, darker towards the back. A sphere with a black icon is an app: tap it to open it; the name of the one facing you shows at the top. A plain sphere is a place to add one: tap it, name the app, and type or say what it should be. Hold an app's sphere to change it or remove it. **Settings** is one of the spheres.
+2. **Apps.** The app ball: sixty shaded white spheres on a ball you can turn and flick, fading into the black towards the back. Your apps sit on it with black icons. Tap one and it comes to the middle with a ring and its name; tap it again to open it. An empty sphere, tapped twice, lists the apps you can put there (or **New blank app**); hold an app to change or remove it. **Settings** and **Update** are on the ball too. In the watch app the ball is drawn by the app itself, which is much smoother.
 3. **Log.** Everything that happened, newest first.
 **Settings** (the gear on the sphere). The base for anything you build:
 
@@ -116,7 +116,7 @@ The look follows the round-watch guidance of Wear OS (Material 3 Expressive) and
 - full-width pill rows that shrink toward the edge as they scroll;
 - a main button that hugs the bottom edge;
 - a small clock at the top;
-- a sphere of apps: shaded white spheres with black icons, darker towards the back.
+- the app ball: sixty shaded white spheres with black icons, fading towards the back (`public/ball.js`, and `android/…/AppBall.java` in the watch app).
 
 The styles are in `public/kit.css`. Change the colours at the top of the file.
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the shaded sphere each place on the app ball is drawn with -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42.45 42.45" width="160" height="160">
+  <defs>
+    <radialGradient id="g" cx="21.22" cy="21.22" fx="21.22" fy="21.22" r="21.22" gradientUnits="userSpaceOnUse">
+      <stop offset=".18" stop-color="#fff"/>
+      <stop offset=".26" stop-color="#f4f4f4"/>
+      <stop offset=".4" stop-color="#d7d6d7"/>
+      <stop offset=".58" stop-color="#a8a7a7"/>
+      <stop offset=".79" stop-color="#686667"/>
+      <stop offset="1" stop-color="#221f20"/>
+    </radialGradient>
+  </defs>
+  <circle fill="url(#g)" cx="21.22" cy="21.22" r="21.22"/>
+</svg>
